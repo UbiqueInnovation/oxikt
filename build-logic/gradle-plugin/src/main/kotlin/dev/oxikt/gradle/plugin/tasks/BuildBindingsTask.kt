@@ -69,6 +69,10 @@ abstract class BuildBindingsTask : DefaultTask() {
 	@get:Input
 	abstract val generateBindingsForExternalCrates: Property<Boolean>
 
+	/** Pass `--metadata-no-deps` when generating from [libraryFile]. */
+	@get:Input
+	abstract val metadataNoDeps: Property<Boolean>
+
 	/** Overrides `package_name` from `uniffi.toml` for the target crate. */
 	@get:Input
 	@get:Optional
@@ -106,6 +110,7 @@ abstract class BuildBindingsTask : DefaultTask() {
         androidMainDir.convention(bindingsDirectory.dir("androidMain"))
         nativeMainDir.convention(bindingsDirectory.dir("nativeMain"))
         nativeInteropHeadersDir.convention(bindingsDirectory.dir("nativeInterop/cinterop/headers"))
+        metadataNoDeps.convention(false)
     }
 
     @TaskAction
@@ -166,7 +171,9 @@ abstract class BuildBindingsTask : DefaultTask() {
 				libraryFile.get().asFile.path,
 				"--out-dir",
 				bindingsDirectory.get().asFile.path,
-			)
+			).apply {
+				if (metadataNoDeps.get()) add("--metadata-no-deps")
+			}
 		} else {
 			throw RuntimeException("neither library file nor udl file was provided")
 		}

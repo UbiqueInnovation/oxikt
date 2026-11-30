@@ -399,6 +399,9 @@ class UniffiPlugin : Plugin<Project> {
                 .flatMap { libraryForBindings })
             task.udlFile.set(uniffiExtension.bindingsGeneration.filter { it is BindingsGenerationFromUdl }
                 .flatMap { (it as BindingsGenerationFromUdl).udlFile })
+            task.metadataNoDeps.set(uniffiExtension.bindingsGeneration.filter { it is BindingsGenerationFromLibrary }
+                .flatMap { (it as BindingsGenerationFromLibrary).metadataNoDeps }
+                .orElse(false))
         }
 
     /**

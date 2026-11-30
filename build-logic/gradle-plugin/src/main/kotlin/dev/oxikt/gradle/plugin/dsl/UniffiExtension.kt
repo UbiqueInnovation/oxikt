@@ -163,5 +163,15 @@ abstract class BindingsGenerationFromUdl @Inject internal constructor() : Bindin
     abstract val udlFile: RegularFileProperty
 }
 
-abstract class BindingsGenerationFromLibrary @Inject internal constructor() : BindingsGeneration()
+abstract class BindingsGenerationFromLibrary @Inject internal constructor() : BindingsGeneration() {
+    /**
+     * Let the generator run `cargo metadata --no-deps`, so it doesn't download every dependency.
+     * Only for libraries whose UniFFI types all come from workspace members. Default: false.
+     */
+    abstract val metadataNoDeps: Property<Boolean>
+
+    init {
+        metadataNoDeps.convention(false)
+    }
+}
 
