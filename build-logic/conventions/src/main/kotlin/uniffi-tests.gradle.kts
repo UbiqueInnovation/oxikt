@@ -4,6 +4,7 @@ import org.gradle.accessors.dm.*
 
 plugins {
     kotlin("multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("dev.oxikt.gradle.plugin")
 }
 
@@ -13,8 +14,22 @@ uniffi {
     addRuntime = false
 }
 
+// Android host tests take the libraries for the host from the JVM build of the runtime.
+val runtime = dependencies.project(":runtime")
+configurations.matching { it.name == "uniffiAndroidHostTestLibraries" }.configureEach {
+    dependencies.add(runtime)
+}
+
 kotlin {
     jvm()
+
+    android {
+        namespace = "dev.oxikt.tests.${project.name.replace("-", "_")}"
+        compileSdk = 37
+        minSdk = 21
+
+        withHostTest {}
+    }
 
     mingwX64 {
         compilations.getByName("test") {
