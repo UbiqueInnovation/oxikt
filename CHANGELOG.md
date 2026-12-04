@@ -8,6 +8,10 @@
   `cargo metadata --no-deps`, so it doesn't download every dependency. Only enable it if all UniFFI
   types in the library come from workspace members.
 
+### Fixed
+
+- Bump `spmForKmp` version to `1.9.7` to support newer swift version.
+
 ## [1.4.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.4.0) - 2026-11-19
 
 ### Changed
