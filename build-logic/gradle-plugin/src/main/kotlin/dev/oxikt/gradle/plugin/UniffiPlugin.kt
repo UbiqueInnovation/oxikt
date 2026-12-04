@@ -36,6 +36,7 @@ import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.attributes.Usage
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.PathSensitivity
@@ -178,11 +179,15 @@ class UniffiPlugin : Plugin<Project> {
             project.configureCommonMain(commonMain, buildBindingsTask.flatMap { it.commonMainDir })
             project.configureRuntimeCInteropCommonization(kmpExtension)
 
+            // The dependencies of the JVM target. Their JVM builds bundle their libraries for the
+            // host, unlike their android builds, so Android host tests take them from these.
+            val jvmRuntimeClasspath = project.files()
+
             kmpExtension.targets.configureEach { target ->
                 val buildTarget = BuildTarget.fromTargetName(target.name) ?: return@configureEach
 
                 when (buildTarget) {
-                    BuildTarget.Jvm ->
+                    BuildTarget.Jvm -> {
                         project.configureJvmTarget(
                             jvmMain = kmpExtension.sourceSets.maybeCreate("jvmMain"),
                             bindingsDir = buildBindingsTask.flatMap { it.jvmMainDir },
@@ -193,6 +198,11 @@ class UniffiPlugin : Plugin<Project> {
                                 isRelease = isRelease,
                             ).flatMap { it.outputDirectory },
                         )
+
+                        target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
+                            .runtimeDependencyFiles
+                            ?.let { jvmRuntimeClasspath.from(it) }
+                    }
 
                     BuildTarget.Android ->
                         project.configureAndroidTarget(
@@ -214,7 +224,8 @@ class UniffiPlugin : Plugin<Project> {
                                 cargoInfo = cargoInfo,
                                 isRelease = isRelease,
                                 leafName = { it.jarLibraryPath }
-                            )
+                            ),
+                            jvmRuntimeClasspath = jvmRuntimeClasspath,
                         )
 
                     in BuildTarget.nativeTargets -> {
@@ -774,6 +785,7 @@ class UniffiPlugin : Plugin<Project> {
         bindingsDir: Provider<Directory>,
         jniLibrariesTask: TaskProvider<MergeLibrariesTask>,
         hostLibrariesTask: TaskProvider<MergeLibrariesTask>,
+        jvmRuntimeClasspath: FileCollection,
     ) {
         androidMain.kotlin.srcDir(bindingsDir)
 
@@ -797,14 +809,6 @@ class UniffiPlugin : Plugin<Project> {
             }
         }
 
-        // The JVM builds of the dependencies bundle their libraries for the host, unlike their
-        // android builds. With a JVM target, these are the dependencies of its main compilation.
-        val jvmRuntimeClasspath = files(Callable {
-            kmpExtension.targets.findByName(BuildTarget.Jvm.targetName!!)
-                ?.compilations?.findByName(KotlinCompilation.MAIN_COMPILATION_NAME)
-                ?.runtimeDependencyFiles
-                ?: emptyList<File>()
-        })
         val jvmLibraries = files(jvmRuntimeClasspath, createAndroidHostTestLibraries())
 
         pluginManager.withPlugin(Plugins.ANDROID_PLUGIN) {
