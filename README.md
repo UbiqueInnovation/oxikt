@@ -272,6 +272,8 @@ uniffi {
 }
 ```
 
+The plugin also adds the runtime's JVM build (`dev.oxikt:runtime-jvm`) to the `uniffiAndroidHostTestLibraries` configuration, so that Android host tests find its library for the host. See [Targets](https://docs.oxikt.dev/guide/targets/#host-tests).
+
 ### Generating bindings for external types
 
 If need to use the External Types feature, you need to set the following option in your `build.gradle.kts`:

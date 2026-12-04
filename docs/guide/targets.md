@@ -93,14 +93,64 @@ kotlin {
 }
 ```
 
-The libraries are handed to AGP as generated `jniLibs`. If you enable Android host tests with
-`withHostTest { }`, the plugin also builds the crate for your machine and adds it to the host
-test resources, so unit tests can call Rust without a device.
+The libraries are handed to AGP as generated `jniLibs`.
 
 !!! note "Migrating from 1.0.x"
 Older versions used `com.android.library` with `androidTarget { }` and a top-level
 `android { }` block. Both are replaced by the setup above. `minSdk` and `compileSdk` are now set
 directly in `kotlin { android { } }` instead of in a `defaultConfig { }` block.
+
+### Host tests
+
+If you enable Android host tests with `withHostTest { }`, the plugin also builds the crate for your
+machine and puts it on the host test classpath, so unit tests can call Rust without a device.
+
+Host tests use the Android builds of your dependencies, which only contain libraries for the
+Android ABIs. That includes the runtime and every other library with Rust bindings. The plugin
+therefore appends their JVM builds to the end of the test classpath. The Android builds come first,
+so only the libraries for your machine are taken from the JVM builds, not their classes. The JVM
+builds come from:
+
+- the dependencies of the `jvm()` target, if the module has one
+- `dev.oxikt:runtime-jvm`, unless `addRuntime` is off
+- the `uniffiAndroidHostTestLibraries` configuration
+
+Add a library to `uniffiAndroidHostTestLibraries` if the module has no `jvm()` target, or if only
+`androidMain` depends on it. Their dependencies aren't added, so list each library with Rust
+bindings:
+
+```kotlin
+dependencies {
+    uniffiAndroidHostTestLibraries("com.example:other-library-jvm:1.0.0")
+    uniffiAndroidHostTestLibraries(project(":other-module"))
+}
+```
+
+#### Modules without the plugin
+
+A module that doesn't apply the plugin, but uses libraries with Rust bindings, needs the same for
+its host tests. Use the versions the libraries were built with:
+
+```kotlin
+val hostLibraries by configurations.creating { isTransitive = false }
+
+dependencies {
+    hostLibraries("dev.oxikt:runtime-jvm:1.4.0")
+    hostLibraries("com.example:other-library-jvm:1.0.0")
+}
+
+kotlin.sourceSets.getByName("androidHostTest").dependencies {
+    implementation("net.java.dev.jna:jna:5.19.1")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.hostTests.values.forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += hostLibraries }
+        }
+    }
+}
+```
 
 ### NDK
 
