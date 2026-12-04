@@ -41,7 +41,7 @@ tasks receive providers.
 | `buildBindings` | `BuildBindingsTask` | `build/uniffi/bindings/` |
 | `mergeUniffiJvmResources` | `MergeLibrariesTask` | JVM resources tree |
 | `mergeUniffiAndroidJniLibs` | `MergeLibrariesTask` | Android `jniLibs` tree |
-| `mergeUniffiAndroidHostTestResources` | `MergeLibrariesTask` | host library tree for Android host tests |
+| `mergeUniffiAndroidHostTestLibraries` | `MergeLibrariesTask` | host library tree for Android host tests |
 | `generateDefFileFor<Target>` | `GenerateDefFileTask` | `build/uniffi/cinterop/uniffi-<Target>.def` |
 | `probeNativeStaticLibsFor<Target>` | `ProbeNativeStaticLibsTask` | `build/uniffi/native-static-libs/<triple>/<library>.native-static-libs`, in workspace mode |
 | `generateDummyDefFile` | `GenerateDummyDefFileTask` | a def file without a library, during IDE sync |

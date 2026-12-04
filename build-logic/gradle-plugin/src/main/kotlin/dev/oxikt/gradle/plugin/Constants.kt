@@ -39,7 +39,7 @@ internal object Tasks {
 
     const val MERGE_JVM_RESOURCES = "mergeUniffiJvmResources"
     const val MERGE_ANDROID_JNI_LIBS = "mergeUniffiAndroidJniLibs"
-    const val MERGE_ANDROID_TEST_RESOURCES = "mergeUniffiAndroidHostTestResources"
+    const val MERGE_ANDROID_HOST_TEST_LIBRARIES = "mergeUniffiAndroidHostTestLibraries"
 
     fun cargoBuild(
         target: BuildTarget.RustTarget,

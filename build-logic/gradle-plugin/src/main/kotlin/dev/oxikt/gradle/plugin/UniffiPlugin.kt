@@ -219,7 +219,7 @@ class UniffiPlugin : Plugin<Project> {
                                 leafName = { it.abiName!! }
                             ),
                             hostLibrariesTask = project.registerMergeLibrariesTask(
-                                taskName = Tasks.MERGE_ANDROID_TEST_RESOURCES,
+                                taskName = Tasks.MERGE_ANDROID_HOST_TEST_LIBRARIES,
                                 buildTarget = BuildTarget.AndroidLocal,
                                 cargoInfo = cargoInfo,
                                 isRelease = isRelease,
