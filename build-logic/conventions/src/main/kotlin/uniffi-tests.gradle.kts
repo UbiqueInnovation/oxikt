@@ -4,6 +4,7 @@ import org.gradle.accessors.dm.*
 
 plugins {
     kotlin("multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("dev.oxikt.gradle.plugin")
 }
 
@@ -15,6 +16,14 @@ uniffi {
 
 kotlin {
     jvm()
+
+    android {
+        namespace = "dev.oxikt.tests.${project.name.replace("-", "_")}"
+        compileSdk = 37
+        minSdk = 21
+
+        withHostTest {}
+    }
 
     mingwX64 {
         compilations.getByName("test") {

@@ -41,7 +41,7 @@ tasks receive providers.
 | `buildBindings` | `BuildBindingsTask` | `build/uniffi/bindings/` |
 | `mergeUniffiJvmResources` | `MergeLibrariesTask` | JVM resources tree |
 | `mergeUniffiAndroidJniLibs` | `MergeLibrariesTask` | Android `jniLibs` tree |
-| `mergeUniffiAndroidHostTestResources` | `MergeLibrariesTask` | resources for Android host tests |
+| `mergeUniffiAndroidHostTestLibraries` | `MergeLibrariesTask` | host library tree for Android host tests |
 | `generateDefFileFor<Target>` | `GenerateDefFileTask` | `build/uniffi/cinterop/uniffi-<Target>.def` |
 | `probeNativeStaticLibsFor<Target>` | `ProbeNativeStaticLibsTask` | `build/uniffi/native-static-libs/<triple>/<library>.native-static-libs`, in workspace mode |
 | `generateDummyDefFile` | `GenerateDummyDefFileTask` | a def file without a library, during IDE sync |
@@ -201,8 +201,16 @@ native Cargo builds are registered. The IDE gets declarations without a cross-co
 ```
 
 It uses `sync`, so libraries of targets that were dropped don't linger. The JVM tree is added as a
-resource directory of `jvmMain`. The Android trees are given to AGP through the variant API
-(`addGeneratedSourceDirectory`) for `jniLibs` and for host test resources.
+resource directory of `jvmMain`. The `jniLibs` tree is given to AGP through the variant API
+(`addGeneratedSourceDirectory`).
+
+The host library tree for Android host tests is not added to their resources, because AGP drops
+`.so` files from those. `AndroidSupport` appends it to the test task's classpath with
+`HostTest.configureTestTask` instead. After it come the JVM builds of the dependencies, for their
+host libraries: the runtime classpath of the `jvm()` target's main compilation, and the
+`uniffiAndroidHostTestLibraries` configuration. They can't be added to the host test's
+dependencies, because Gradle resolves one variant per component in a graph, and that is the Android
+one there. At the end of the classpath, their classes are shadowed by the Android builds.
 
 ## Android Gradle Plugin isolation
 

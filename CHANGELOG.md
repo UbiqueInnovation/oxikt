@@ -7,10 +7,23 @@
 - `generateFromLibrary { metadataNoDeps = true }` lets the binding generator run
   `cargo metadata --no-deps`, so it doesn't download every dependency. Only enable it if all UniFFI
   types in the library come from workspace members.
+- The `uniffiAndroidHostTestLibraries` configuration takes JVM builds of libraries with Rust
+  bindings, for the Android host tests of modules without a `jvm()` target, or of libraries only
+  `androidMain` depends on. See [Host tests](https://docs.oxikt.dev/guide/targets/#host-tests).
+
+### Changed
+
+- `mergeUniffiAndroidHostTestResources` is renamed to `mergeUniffiAndroidHostTestLibraries`.
+  **Breaking** for builds that refer to the task by name.
 
 ### Fixed
 
 - Bump `spmForKmp` version to `1.9.7` to support newer swift version.
+- Android host tests no longer fail with `UnsatisfiedLinkError` when they call into Rust
+  ([#53](https://github.com/UbiqueInnovation/oxikt/issues/53)). The crate's library for the host
+  is now put on the test classpath instead of into the test resources, from which AGP drops `.so`
+  files. The libraries of the runtime and of other libraries with Rust bindings come from their JVM
+  builds: those the `jvm()` target depends on, and `dev.oxikt:runtime-jvm` with `addRuntime`.
 
 ## [1.4.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.4.0) - 2026-11-19
 
