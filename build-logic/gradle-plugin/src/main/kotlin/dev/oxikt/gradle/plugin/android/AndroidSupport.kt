@@ -71,10 +71,12 @@ internal class AndroidSupport(private val project: Project) {
 
             // Empty unless the build script opts in with `withHostTest { }`.
             variant.hostTests.forEach { (_, hostTest) ->
-                hostTest.sources.resources?.addGeneratedSourceDirectory(
-                    hostLibrariesTask,
-                    MergeLibrariesTask::outputDirectory
-                )
+                // On the test task's classpath rather than in the host test's Java resources:
+                // AGP drops `.so` files from those.
+                val libraries = project.files(hostLibrariesTask.flatMap { it.outputDirectory })
+                hostTest.configureTestTask { test ->
+                    test.classpath = test.classpath.plus(libraries)
+                }
             }
         }
     }
