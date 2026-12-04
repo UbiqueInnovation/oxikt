@@ -29,8 +29,12 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.Task
+import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.DependencySet
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.LibraryElements
+import org.gradle.api.attributes.Usage
 import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
@@ -39,6 +43,7 @@ import org.gradle.api.tasks.TaskContainer
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import java.io.File
@@ -791,10 +796,38 @@ class UniffiPlugin : Plugin<Project> {
             }
         }
 
+        val hostTestLibraries = createAndroidHostTestLibraries()
+
         pluginManager.withPlugin(Plugins.ANDROID_PLUGIN) {
-            AndroidSupport(project).wireVariants(jniLibrariesTask, hostLibrariesTask)
+            AndroidSupport(project).wireVariants(jniLibrariesTask, hostLibrariesTask, hostTestLibraries)
         }
     }
+
+    /**
+     * The JVM builds of the libraries with Rust bindings that Android host tests call, for their
+     * libraries for the host: the android builds only bundle those for the android ABIs. The
+     * plugin adds its runtime when it adds it to `commonMain`. Build scripts add their runtime
+     * otherwise, and other libraries with Rust bindings.
+     */
+    private fun Project.createAndroidHostTestLibraries(): Configuration =
+        configurations.create(Configurations.ANDROID_HOST_TEST_LIBRARIES) { configuration ->
+            configuration.description = "The JVM builds of the libraries with Rust bindings, for their libraries for the host in Android host tests."
+            configuration.isCanBeConsumed = false
+            configuration.isTransitive = false
+            configuration.attributes { attributes ->
+                attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+                attributes.attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+                attributes.attribute(
+                    LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                    objects.named(LibraryElements::class.java, LibraryElements.JAR),
+                )
+                attributes.attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+            }
+            configuration.dependencies.addIf(
+                condition = uniffiExtension.addRuntime,
+                dependencies.create("dev.oxikt:runtime-jvm:${Constants.RUNTIME_VERSION}")
+            )
+        }
 
     private fun Project.configureNativeTarget(
         nativeMain: KotlinSourceSet,

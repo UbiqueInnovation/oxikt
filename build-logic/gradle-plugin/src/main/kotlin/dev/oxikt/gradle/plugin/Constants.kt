@@ -27,6 +27,10 @@ internal object Plugins {
     const val ANDROID_PLUGIN = "com.android.kotlin.multiplatform.library"
 }
 
+internal object Configurations {
+    const val ANDROID_HOST_TEST_LIBRARIES = "uniffiAndroidHostTestLibraries"
+}
+
 internal object Tasks {
     const val INSTALL_BINDGEN = "installBindgen"
     const val BUILD_LIB_FOR_BINDINGS = "buildLibraryForBindings"

@@ -5,6 +5,7 @@ import dev.oxikt.gradle.plugin.model.BuildTarget
 import dev.oxikt.gradle.plugin.tasks.MergeLibrariesTask
 import dev.oxikt.gradle.plugin.utils.NdkUtil
 import org.gradle.api.Project
+import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 
@@ -62,6 +63,7 @@ internal class AndroidSupport(private val project: Project) {
     fun wireVariants(
         jniLibrariesTask: TaskProvider<MergeLibrariesTask>,
         hostLibrariesTask: TaskProvider<MergeLibrariesTask>,
+        jvmLibraries: FileCollection,
     ) {
         androidComponents.onVariants { variant ->
             variant.sources.jniLibs?.addGeneratedSourceDirectory(
@@ -72,8 +74,13 @@ internal class AndroidSupport(private val project: Project) {
             // Empty unless the build script opts in with `withHostTest { }`.
             variant.hostTests.forEach { (_, hostTest) ->
                 // On the test task's classpath rather than in the host test's Java resources:
-                // AGP drops `.so` files from those.
-                val libraries = project.files(hostLibrariesTask.flatMap { it.outputDirectory })
+                // AGP drops `.so` files from those. The JVM builds of the libraries come last:
+                // the classes of their android builds come before theirs, so only their
+                // libraries for the host are used.
+                val libraries = project.files(
+                    hostLibrariesTask.flatMap { it.outputDirectory },
+                    jvmLibraries,
+                )
                 hostTest.configureTestTask { test ->
                     test.classpath = test.classpath.plus(libraries)
                 }
