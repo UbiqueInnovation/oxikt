@@ -24,12 +24,12 @@ Replace the plugin ID, and the imports of the plugin's classes in your build scr
 import dev.oxikt.gradle.plugin.dsl.BuildMode // was ch.ubique.uniffi.plugin.dsl.BuildMode
 
 plugins {
-    id("dev.oxikt.gradle.plugin") version "1.4.0" // was ch.ubique.uniffi.plugin
+    id("dev.oxikt.gradle.plugin") version "1.5.0" // was ch.ubique.uniffi.plugin
 }
 ```
 
 The plugin adds the new runtime by itself. If you add it yourself (`addRuntime = false`), or have
-it in a version catalog, use `dev.oxikt:runtime:1.4.0`.
+it in a version catalog, use `dev.oxikt:runtime:1.5.0`.
 
 If a repository has a content filter for `ch.ubique.uniffi`, filter for `dev.oxikt` instead. It
 covers the runtime, the plugin and the plugin marker:

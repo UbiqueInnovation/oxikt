@@ -81,7 +81,7 @@ to the Kotlin Multiplatform plugin and configure Android inside `kotlin { }`:
 plugins {
     kotlin("multiplatform")
     id("com.android.kotlin.multiplatform.library") version "9.3.1"
-    id("dev.oxikt.gradle.plugin") version "1.4.0"
+    id("dev.oxikt.gradle.plugin") version "1.5.0"
 }
 
 kotlin {
@@ -135,7 +135,7 @@ its host tests. Use the versions the libraries were built with:
 val hostLibraries by configurations.creating { isTransitive = false }
 
 dependencies {
-    hostLibraries("dev.oxikt:runtime-jvm:1.4.0")
+    hostLibraries("dev.oxikt:runtime-jvm:1.5.0")
     hostLibraries("com.example:other-library-jvm:1.0.0")
 }
 

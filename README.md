@@ -63,7 +63,7 @@ Next, add the gradle plugin to your `build.gradle.kts`:
 
 ```kotlin
 plugins {
-    id("dev.oxikt.gradle.plugin") version "1.4.0"
+    id("dev.oxikt.gradle.plugin") version "1.5.0"
 }
 ```
 
@@ -119,7 +119,7 @@ Android support is built on the Android Kotlin Multiplatform library plugin, so 
 plugins {
     kotlin("multiplatform")
     id("com.android.kotlin.multiplatform.library") version "9.3.1"
-    id("dev.oxikt.gradle.plugin") version "1.4.0"
+    id("dev.oxikt.gradle.plugin") version "1.5.0"
 }
 
 kotlin {

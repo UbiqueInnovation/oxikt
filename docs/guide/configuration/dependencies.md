@@ -27,7 +27,7 @@ uniffi {
 }
 
 kotlin.sourceSets.commonMain.dependencies {
-    implementation("dev.oxikt:runtime:1.4.0")
+    implementation("dev.oxikt:runtime:1.5.0")
 }
 ```
 
@@ -40,7 +40,7 @@ For [Android host tests](../targets.md#host-tests), the plugin also adds the run
 
 ```kotlin
 dependencies {
-    uniffiAndroidHostTestLibraries("dev.oxikt:runtime-jvm:1.4.0")
+    uniffiAndroidHostTestLibraries("dev.oxikt:runtime-jvm:1.5.0")
 }
 ```
 

@@ -63,7 +63,7 @@ plugins get Cargo builds of their own:
 ```kotlin
 // build.gradle.kts of the root project
 plugins {
-    id("dev.oxikt.gradle.plugin") version "1.4.0" apply false
+    id("dev.oxikt.gradle.plugin") version "1.5.0" apply false
 }
 ```
 
