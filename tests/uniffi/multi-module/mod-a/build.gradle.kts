@@ -7,6 +7,7 @@ uniffi {
 
     generateFromLibrary {
         packageName = "module_a"
+        metadataNoDeps = true
     }
 }
 

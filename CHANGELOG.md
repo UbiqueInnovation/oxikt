@@ -2,6 +2,12 @@
 
 ## [Unreleased](https://github.com/UbiqueInnovation/oxikt/compare/v1.4.0...HEAD)
 
+### Added
+
+- `generateFromLibrary { metadataNoDeps = true }` lets the binding generator run
+  `cargo metadata --no-deps`, so it doesn't download every dependency. Only enable it if all UniFFI
+  types in the library come from workspace members.
+
 ## [1.4.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.4.0) - 2026-11-19
 
 ### Changed
