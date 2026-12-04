@@ -23,13 +23,13 @@ import javax.inject.Inject
  * entry:
  *
  *     <root>/<abi>/lib<name>.so          (android jniLibs)
- *     <root>/<jarLibraryPath>/lib<name>  (jvm resources, android host test resources)
+ *     <root>/<jarLibraryPath>/lib<name>  (jvm resources, android host test classpath)
  *
  * This exists because both AGP's `SourceDirectories.addGeneratedSourceDirectory` and
  * JNA's classpath lookup want *one* root, while rust produces one library per target.
  *
- * The output directory is deliberately left unset by the plugin for the android wiring:
- * `addGeneratedSourceDirectory` assigns it.
+ * The output directory defaults to one in the build directory. For the jniLibs,
+ * `addGeneratedSourceDirectory` replaces it with a directory of its own.
  */
 @DisableCachingByDefault(because = "Copying the libraries is cheaper than fetching them from the build cache")
 abstract class MergeLibrariesTask : DefaultTask() {
