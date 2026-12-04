@@ -14,9 +14,3 @@ kotlin {
         }
     }
 }
-
-dependencies {
-    // The Rust libraries of the fixtures it depends on, for the Android host tests.
-    "uniffiAndroidHostTestLibraries"(project(":tests:uniffi:ext-types:custom-types"))
-    "uniffiAndroidHostTestLibraries"(project(":tests:uniffi:ext-types:uniffi-one"))
-}

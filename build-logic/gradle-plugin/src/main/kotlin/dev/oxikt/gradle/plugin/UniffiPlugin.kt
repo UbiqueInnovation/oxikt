@@ -43,6 +43,7 @@ import org.gradle.api.tasks.TaskContainer
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -796,18 +797,27 @@ class UniffiPlugin : Plugin<Project> {
             }
         }
 
-        val hostTestLibraries = createAndroidHostTestLibraries()
+        // The JVM builds of the dependencies bundle their libraries for the host, unlike their
+        // android builds. With a JVM target, these are the dependencies of its main compilation.
+        val jvmRuntimeClasspath = files(Callable {
+            kmpExtension.targets.findByName(BuildTarget.Jvm.targetName!!)
+                ?.compilations?.findByName(KotlinCompilation.MAIN_COMPILATION_NAME)
+                ?.runtimeDependencyFiles
+                ?: emptyList<File>()
+        })
+        val jvmLibraries = files(jvmRuntimeClasspath, createAndroidHostTestLibraries())
 
         pluginManager.withPlugin(Plugins.ANDROID_PLUGIN) {
-            AndroidSupport(project).wireVariants(jniLibrariesTask, hostLibrariesTask, hostTestLibraries)
+            AndroidSupport(project).wireVariants(jniLibrariesTask, hostLibrariesTask, jvmLibraries)
         }
     }
 
     /**
      * The JVM builds of the libraries with Rust bindings that Android host tests call, for their
-     * libraries for the host: the android builds only bundle those for the android ABIs. The
-     * plugin adds its runtime when it adds it to `commonMain`. Build scripts add their runtime
-     * otherwise, and other libraries with Rust bindings.
+     * libraries for the host, besides the dependencies of the JVM target: the android builds only
+     * bundle those for the android ABIs. The plugin adds its runtime when it adds it to
+     * `commonMain`. Build scripts add those of a module without a JVM target, and those of
+     * libraries only `androidMain` depends on.
      */
     private fun Project.createAndroidHostTestLibraries(): Configuration =
         configurations.create(Configurations.ANDROID_HOST_TEST_LIBRARIES) { configuration ->

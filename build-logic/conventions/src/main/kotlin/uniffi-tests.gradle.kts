@@ -14,12 +14,6 @@ uniffi {
     addRuntime = false
 }
 
-// Android host tests take the libraries for the host from the JVM build of the runtime.
-val runtime = dependencies.project(":runtime")
-configurations.matching { it.name == "uniffiAndroidHostTestLibraries" }.configureEach {
-    dependencies.add(runtime)
-}
-
 kotlin {
     jvm()
 
