@@ -17,7 +17,10 @@ Source: `build-logic/gradle-plugin/src/main/kotlin/dev/oxikt/gradle/plugin/`.
 `UniffiPlugin.apply()`:
 
 1. Creates the `uniffi` and `cargo` extensions.
-2. Reads `-PreleaseBuild` and `idea.sync.active` (set by IntelliJ during a sync).
+2. Reads `-PreleaseBuild` and `idea.sync.active` (set by IntelliJ during a sync). `-PreleaseBuild`
+   selects the Rust targets and the suffix of the Cargo task names right away. It is also the
+   convention of `cargo { profile }`, which the Cargo tasks read lazily, so that a build script may
+   set it after the targets.
 3. Gets `cargo metadata` through `CargoMetadataService`. It runs with `--no-deps`, so configuration
    doesn't resolve or download the dependency graph. From the result it takes the package name,
    the library name and the target directory (`CargoInfo`).
@@ -25,7 +28,8 @@ Source: `build-logic/gradle-plugin/src/main/kotlin/dev/oxikt/gradle/plugin/`.
 5. Reacts to the Kotlin Multiplatform plugin. For every Kotlin target it recognises
    (`BuildTarget.fromTargetName`) it registers Cargo builds and wires the outputs, see below.
 6. In `afterEvaluate`, checks that the KMP plugin is applied, that a `generateFrom*` call was made,
-   and that cinterop commonization is on if there is a native target. It also makes
+   that `cargo { profile }` isn't `CargoProfile.Dev` with `-PreleaseBuild`, and that cinterop
+   commonization is on if there is a native target. It also makes
    `prepareKotlinIdeaImport` depend on `buildBindings`, so the IDE sees generated code after a sync.
 
 Everything is configuration-cache compatible. Extensions hold `ObjectFactory`, not `Project`, and
@@ -66,9 +70,13 @@ cargo rustc --lib [--target <triple>] --package <name> [--release] --crate-type 
 
 with `CARGO_TARGET_DIR` set. Some details:
 
-- **One task per Rust target and profile.** `registerCargoBuildTask` uses `maybeRegister`: if two
-  Kotlin targets need the same Rust target (the host build for bindings and the JVM debug build),
-  the second request reuses the task and adds its crate type.
+- **One task per Rust target and `-PreleaseBuild`.** `registerCargoBuildTask` uses `maybeRegister`:
+  if two Kotlin targets need the same Rust target (the host build for bindings and the JVM debug
+  build), the second request reuses the task and adds its crate type. The task builds with the
+  profile of `cargo { profile }`, passed as its `release` input. Only with `-PreleaseBuild` is the
+  host build for bindings a task of its own, `cargoBuild<Host>Debug` with the dev profile. That is
+  why `CargoProfile.Dev` can't be combined with `-PreleaseBuild`: both tasks would write the same
+  files.
 - **Workspace mode.** The task runs `cargo build` from the workspace root, with a `--package` for
   the crate of every project that builds this Rust target in workspace mode. A project adds its
   package and features to `CargoWorkspaceService`, a build service, when it registers its Cargo

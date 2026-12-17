@@ -142,8 +142,9 @@ architecture. To compile only the ABI used by a connected device, pass an explic
 ./gradlew :app:assembleDebug -PandroidAbis=arm64-v8a
 ```
 
-The selector accepts a comma-separated list. It only affects debug builds; release builds continue
-to compile `arm64-v8a`, `x86_64`, and `armeabi-v7a`.
+The selector accepts a comma-separated list. It only affects builds without `-PreleaseBuild=true`,
+whatever their Cargo profile; builds with it continue to compile `arm64-v8a`, `x86_64`, and
+`armeabi-v7a`.
 
 The same Android setting can be configured in the plugin DSL when it should be part of the build
 configuration rather than a command-line option:
@@ -153,6 +154,10 @@ cargo {
     androidDebugAbis.add("arm64-v8a")
 }
 ```
+
+To build these ABIs, the host library of the JVM target and the declared Kotlin/Native targets
+with Cargo's release profile, without the other targets of `-PreleaseBuild=true`, set
+`cargo { profile = CargoProfile.Release }`.
 
 ## Status
 

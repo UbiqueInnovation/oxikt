@@ -35,6 +35,27 @@ The property also changes **which** Rust targets are built for JVM and Android:
 So a debug JVM artifact only works on the machine that built it, and a release build needs
 toolchains for every desktop platform.
 
+### Release profile for the debug targets
+
+To build optimised libraries for the debug targets only, for example to profile or run the app
+locally at full speed, select Cargo's release profile without `-PreleaseBuild=true`:
+
+```kotlin
+import dev.oxikt.gradle.plugin.dsl.CargoProfile
+
+cargo {
+    profile = CargoProfile.Release
+}
+```
+
+The JVM target then gets the host's library, Android the [debug ABIs](#debug-abis) and every
+declared Kotlin/Native target its own library, all built with `--release` and taken from Cargo's
+`<triple>/release` directory. The bindings are generated
+from that same host library. The profile defaults to `CargoProfile.Release` with
+`-PreleaseBuild=true` and to `CargoProfile.Dev` otherwise. `CargoProfile.Dev` can't be combined with
+`-PreleaseBuild=true`. The `cargoBuild<RustTarget><Debug|Release>` tasks keep their names, which
+follow `-PreleaseBuild`, whatever the profile.
+
 ## JVM
 
 ```kotlin
@@ -180,7 +201,9 @@ cargo {
 }
 ```
 
-Both accept `arm64-v8a`, `armeabi-v7a` and `x86_64`. Release builds always include all three.
+Both accept `arm64-v8a`, `armeabi-v7a` and `x86_64`. Release builds always include all three. To
+build the debug ABIs with Cargo's release profile, see
+[Release profile for the debug targets](#release-profile-for-the-debug-targets).
 
 ## Kotlin/Native
 

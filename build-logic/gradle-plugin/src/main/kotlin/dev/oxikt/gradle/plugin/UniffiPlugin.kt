@@ -4,6 +4,7 @@ import dev.oxikt.gradle.plugin.dsl.BindingsGenerationFromLibrary
 import dev.oxikt.gradle.plugin.dsl.BindingsGenerationFromUdl
 import dev.oxikt.gradle.plugin.dsl.BuildMode
 import dev.oxikt.gradle.plugin.dsl.CargoExtension
+import dev.oxikt.gradle.plugin.dsl.CargoProfile
 import dev.oxikt.gradle.plugin.dsl.UniffiExtension
 import dev.oxikt.gradle.plugin.android.AndroidSupport
 import dev.oxikt.gradle.plugin.model.BuildTarget
@@ -103,6 +104,9 @@ class UniffiPlugin : Plugin<Project> {
     /** Whether this project's library is built together with the workspace libraries. */
     private lateinit var buildsWithWorkspace: Provider<Boolean>
 
+    /** Whether Cargo builds the libraries with its release profile, see [CargoExtension.profile]. */
+    private lateinit var releaseProfile: Provider<Boolean>
+
     private lateinit var workspaceService: Provider<CargoWorkspaceService>
 
     override fun apply(project: Project) {
@@ -110,9 +114,13 @@ class UniffiPlugin : Plugin<Project> {
         uniffiExtension = project.extensions.create("uniffi", UniffiExtension::class.java)
         cargoExtension = project.extensions.create("cargo", CargoExtension::class.java)
 
-        // Check if -PreleaseBuild=true is set
+        // Check if -PreleaseBuild=true is set. It selects the Rust targets, and names the Cargo
+        // tasks, so it is read right away. The Cargo profile is read lazily, so that
+        // `cargo { profile }` may come after the targets.
         val isRelease =
             project.providers.gradleProperty("releaseBuild").map { it == "true" }.getOrElse(false)
+        cargoExtension.profile.convention(if (isRelease) CargoProfile.Release else CargoProfile.Dev)
+        releaseProfile = cargoExtension.profile.map { it == CargoProfile.Release }
         // idea.sync.active is automatically set by any idea IDE
         val isSync = project.providers.systemProperty("idea.sync.active").map { it.toBoolean() }
             .getOrElse(false)
@@ -150,13 +158,13 @@ class UniffiPlugin : Plugin<Project> {
 
         // Set up the bindings tasks
         val installBindgenTask = project.registerInstallBindgenTask()
-        val buildLibraryForBindingsTask = project.registerBuildLibraryForBindingsTask(cargoInfo)
+        val buildLibraryForBindingsTask = project.registerBuildLibraryForBindingsTask(cargoInfo, isRelease)
         val buildBindingsTask = project.registerBuildBindingsTask(
             bindgenBin = installBindgenTask.flatMap { it.bindgenBinPath },
             bindgenReadyFile = installBindgenTask.flatMap { it.bindgenReadyFile },
             // Bindings only depend on the library's metadata, so any host library will do.
             libraryForBindings = project.library(
-                cargoInfo, BuildTarget.RustTarget.forCurrentPlatform, isRelease, dynamic = true,
+                cargoInfo, BuildTarget.RustTarget.forCurrentPlatform, dynamic = true,
                 buildLibraryForBindingsTask,
             ),
             metadataJson = metadataJsonProvider,
@@ -246,7 +254,7 @@ class UniffiPlugin : Plugin<Project> {
                                 null
                             } else {
                                 project.library(
-                                    cargoInfo, buildTarget.checkedNativeTarget, isRelease, dynamic = false,
+                                    cargoInfo, buildTarget.checkedNativeTarget, dynamic = false,
                                     project.registerCargoBuildTask(
                                         rustTarget = buildTarget.checkedNativeTarget,
                                         release = isRelease,
@@ -274,6 +282,16 @@ class UniffiPlugin : Plugin<Project> {
                 throw GradleException("Please call either 'generateFromLibrary' or 'generateFromUdl'.")
             }
 
+            // Release builds compile the library for the bindings with the dev profile, in its
+            // own task. A dev build of the host library would write the same files. Final from
+            // here on, so that a later `afterEvaluate` can't set the profile past this check.
+            cargoExtension.profile.finalizeValue()
+            if (isRelease && !releaseProfile.get()) {
+                throw GradleException(
+                    "cargo { profile = CargoProfile.Dev } can't be combined with -PreleaseBuild=true."
+                )
+            }
+
             // The generated bindings live in `nativeMain`, a source set shared by all
             // Kotlin/Native targets, and reference the c-interop declarations. Only the
             // commonizer makes those visible from a shared source set, so without it the
@@ -296,8 +314,9 @@ class UniffiPlugin : Plugin<Project> {
     /**
      * Select the Android Rust targets for this build.
      *
-     * Debug builds retain the host-based defaults for backwards compatibility. A caller can
-     * override them with `cargo { androidDebugAbis.add("arm64-v8a") }` or with the convenient
+     * Builds without `-PreleaseBuild=true`, whatever their Cargo profile, retain the host-based
+     * defaults for backwards compatibility. A caller can override them with
+     * `cargo { androidDebugAbis.add("arm64-v8a") }` or with the convenient
      * `-PandroidAbis=arm64-v8a` Gradle property. The property accepts a comma-separated list.
      * Release builds deliberately keep the complete ABI set because their AAR must be usable on
      * every supported device.
@@ -369,16 +388,19 @@ class UniffiPlugin : Plugin<Project> {
      * Register a [CargoBuildTask] for the current host target. This library will be used to
      * generate the bindings from (in case the bindings are not generated from a UDL file).
      * Using the explicit target makes this build share Cargo's target-specific artifacts with
-     * the current-platform JVM or Android host build.
+     * the current-platform JVM or Android host build. Without [isRelease] it is the same task,
+     * with the configured profile, while release builds compile it with the dev profile.
      */
     private fun Project.registerBuildLibraryForBindingsTask(
         cargoInfo: CargoInfo,
+        isRelease: Boolean,
     ): TaskProvider<CargoBuildTask> {
         val cargoBuild = registerCargoBuildTask(
             rustTarget = BuildTarget.RustTarget.forCurrentPlatform,
             release = false,
             cargoInfo = cargoInfo,
             crateType = CrateType.SystemDynamicLibrary,
+            releaseProfile = if (isRelease) provider { false } else releaseProfile,
         )
 
         // Keep the old task name as a convenient compatibility alias while making the actual
@@ -422,15 +444,19 @@ class UniffiPlugin : Plugin<Project> {
         }
 
     /**
-     * Register a [CargoBuildTask] for the [rustTarget] and [release].
+     * Register a [CargoBuildTask] for the [rustTarget] and [release], the `-PreleaseBuild` flag its
+     * name ends with. It builds with [releaseProfile], the configured profile by default.
      *
      * NOTE: Only ever one task for a combination of [rustTarget] and [release] is registered.
+     * [releaseProfile] is not part of that key: the last registration sets it, so every caller
+     * that requests the same task must pass the same provider.
      */
     private fun Project.registerCargoBuildTask(
         rustTarget: BuildTarget.RustTarget,
         release: Boolean,
         cargoInfo: CargoInfo,
         crateType: CrateType,
+        releaseProfile: Provider<Boolean> = this@UniffiPlugin.releaseProfile,
     ): TaskProvider<CargoBuildTask> {
         val name = Tasks.cargoBuild(rustTarget, release)
         if (name !in tasks.names) {
@@ -451,7 +477,7 @@ class UniffiPlugin : Plugin<Project> {
         return tasks.maybeRegister(name, CargoBuildTask::class.java) { task ->
             task.packageDirectory.set(cargoExtension.packageDirectory)
             task.rustTarget.set(rustTarget)
-            task.release.set(release)
+            task.release.set(releaseProfile)
             task.packageName.set(cargoInfo.packageName)
             task.libraryName.set(cargoInfo.libraryName)
             task.cargoTargetDirectory.set(cargoInfo.targetDirectory)
@@ -534,13 +560,12 @@ class UniffiPlugin : Plugin<Project> {
     private fun Project.library(
         cargoInfo: CargoInfo,
         rustTarget: BuildTarget.RustTarget,
-        release: Boolean,
         dynamic: Boolean,
         cargoBuild: TaskProvider<CargoBuildTask>,
     ): Provider<RegularFile> =
         cargoExtension.prebuiltLibraries.map { true }.orElse(false).flatMap { prebuilt ->
             if (prebuilt) {
-                prebuiltFile(cargoInfo, rustTarget, release) { name ->
+                prebuiltFile(cargoInfo, rustTarget) { name ->
                     if (dynamic) rustTarget.dynamicLibraryName(name) else rustTarget.staticLibraryName(name)
                 }
             } else {
@@ -548,15 +573,17 @@ class UniffiPlugin : Plugin<Project> {
             }
         }
 
-    private fun Project.prebuiltFile(
+    /** The prebuilt library file of [rustTarget], in the directory of the configured profile. */
+    private fun prebuiltFile(
         cargoInfo: CargoInfo,
         rustTarget: BuildTarget.RustTarget,
-        release: Boolean,
         fileName: (String) -> String?,
     ): Provider<RegularFile> =
-        cargoExtension.prebuiltLibraries.zip(cargoInfo.libraryName) { directory, name ->
+        cargoExtension.prebuiltLibraries.zip(releaseProfile) { directory, release ->
+            directory.dir("${rustTarget.rustTriple}/${Strings.release(release)}")
+        }.zip(cargoInfo.libraryName) { directory, name ->
             val file = fileName(name) ?: throw GradleException("Could not determine library file name for $rustTarget")
-            directory.file("${rustTarget.rustTriple}/${if (release) "release" else "debug"}/$file")
+            directory.file(file)
         }
 
     /**
@@ -593,7 +620,7 @@ class UniffiPlugin : Plugin<Project> {
             cargoBuilds.forEach { (rustTarget, cargoBuild) ->
                 task.library(
                     directoryName = leafName(rustTarget),
-                    files = library(cargoInfo, rustTarget, isRelease, buildTarget.usesDynamicLibrary, cargoBuild),
+                    files = library(cargoInfo, rustTarget, buildTarget.usesDynamicLibrary, cargoBuild),
                 )
             }
         }
@@ -635,14 +662,14 @@ class UniffiPlugin : Plugin<Project> {
             Tasks.generateDefFile(buildTarget),
             GenerateDefFileTask::class.java,
         ) { task ->
-            task.staticLibrary.set(library(cargoInfo, rustTarget, isRelease, dynamic = false, cargoBuild))
+            task.staticLibrary.set(library(cargoInfo, rustTarget, dynamic = false, cargoBuild))
             // Selected with flatMap, like the library, so that only the selected task runs.
             task.nativeStaticLibsFile.set(
                 cargoExtension.prebuiltLibraries.map { true }.orElse(false).zip(buildsWithWorkspace) { prebuilt, workspace ->
                     prebuilt to workspace
                 }.flatMap { (prebuilt, workspace) ->
                     when {
-                        prebuilt -> prebuiltFile(cargoInfo, rustTarget, isRelease) { "$it.native-static-libs" }
+                        prebuilt -> prebuiltFile(cargoInfo, rustTarget) { "$it.native-static-libs" }
                         workspace -> probe.flatMap { it.nativeStaticLibsFile }
                         else -> cargoBuild.flatMap { it.nativeStaticLibsFile }
                     }

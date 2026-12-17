@@ -9,7 +9,9 @@ available since `1.2.2`.
 ## Build only what you need
 
 - Debug builds only compile the host platform for JVM, and the host's ABI(s) for Android. Use
-  release builds (`-PreleaseBuild=true`) only for publishing.
+  release builds (`-PreleaseBuild=true`) only for publishing. For optimised libraries of these
+  targets alone, use `cargo { profile = CargoProfile.Release }`. See
+  [Targets](../targets.md#release-profile-for-the-debug-targets).
 - Restrict the Android debug ABIs to your device with `-PandroidAbis=arm64-v8a` or
   `cargo { androidDebugAbis.add("arm64-v8a") }`. See [Targets](../targets.md#debug-abis).
 - Only declare the Kotlin targets you need. Every Kotlin/Native target is a separate Rust build.
@@ -131,6 +133,10 @@ subprojects {
 }
 ```
 
+Use one `cargo { profile }` in all modules of a workspace too. In workspace mode, the shared
+`cargo build` runs once per Rust target and profile, so with two profiles every crate of the
+workspace is compiled twice.
+
 ## sccache
 
 [sccache](https://github.com/mozilla/sccache) caches Rust compilation across target directories and
@@ -167,7 +173,8 @@ prebuilt/
   aarch64-apple-ios/release/foo.native-static-libs
 ```
 
-- Use the profile of the build: `debug`, or `release` with `-PreleaseBuild=true`.
+- Use the directory of the build's profile: `debug`, or `release` with `-PreleaseBuild=true` or
+  `cargo { profile = CargoProfile.Release }`.
 - Kotlin/Native targets also need the system libraries the static library links against, in
   `<library name>.native-static-libs` next to it. rustc writes them when building the library with
   `cargo rustc ... -- --print native-static-libs=<file>`. In individual mode, the plugin's own

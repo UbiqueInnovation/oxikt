@@ -2,6 +2,16 @@
 
 ## [Unreleased](https://github.com/UbiqueInnovation/oxikt/compare/v1.5.0...HEAD)
 
+### Added
+
+- `cargo { profile = CargoProfile.Release }` builds the crate with Cargo's release profile without
+  `-PreleaseBuild=true`, so only for the host on the JVM, for the debug ABIs on Android and for
+  the declared Kotlin/Native targets. The
+  libraries and the bindings then come from Cargo's `<triple>/release` directory, and prebuilt
+  libraries from `<triple>/release` too. The profile defaults to `CargoProfile.Release` with
+  `-PreleaseBuild=true` and to `CargoProfile.Dev` otherwise, as before. See
+  [Release profile for the debug targets](https://docs.oxikt.dev/guide/targets/#release-profile-for-the-debug-targets).
+
 ## [1.5.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.5.0) - 2026-12-04
 
 ### Added
