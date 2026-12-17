@@ -1,0 +1,22 @@
+name: "Build Logic Check"
+on:
+  workflow_call:
+
+jobs:
+  build_logic_check:
+    name: "Check build logic"
+    runs-on: ubuntu-latest
+    env:
+      JAVA_TOOL_OPTIONS: "--enable-native-access=ALL-UNNAMED"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: ./.github/actions/setup-jdk
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Check build logic
+        run: ./gradlew -p build-logic check

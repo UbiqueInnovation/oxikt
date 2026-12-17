@@ -1,0 +1,21 @@
+name: "setup-ktlint"
+description: "Installs ktlint, the plugin uses it to format generated bindings"
+inputs:
+  version:
+    description: "ktlint version to install"
+    required: false
+    default: "1.8.0"
+runs:
+  using: "composite"
+  steps:
+    - name: Install ktlint ${{ inputs.version }}
+      shell: bash
+      env:
+        KTLINT_VERSION: ${{ inputs.version }}
+      run: |
+        mkdir -p "$HOME/.local/bin"
+        curl --fail --location --retry 3 \
+          "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint" \
+          --output "$HOME/.local/bin/ktlint"
+        chmod +x "$HOME/.local/bin/ktlint"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"

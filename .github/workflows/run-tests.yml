@@ -7,120 +7,20 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job is a separate check, so mark each of them as required in branch protection
 jobs:
-  build-and-test:
-    name: Build and run tests
-    runs-on: large-runner
-    env:
-      # Avoid keeping per-build object files around. The dependency caches below
-      # are retained between runs, while the runner's working directory remains
-      # disposable.
-      CARGO_INCREMENTAL: "0"
-      JAVA_TOOL_OPTIONS: "--enable-native-access=ALL-UNNAMED"
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
+  cargo_test:
+    name: "Rust"
+    uses: ./.github/workflows/call-cargo-test.yml
 
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: "zulu"
-          java-version: "17"
+  build_logic_check:
+    name: "Build Logic"
+    uses: ./.github/workflows/call-build-logic-check.yml
 
-      - name: Configure Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Cache Kotlin/Native dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.konan
-          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-konan-
-
-      - name: Cache Cargo dependencies
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install required native build tools
-        run: |
-          # The large-runner already provides GCC, binutils, curl, git, perl,
-          # unzip, the Android command-line tools, and the JDK. The previous
-          # ubuntu:22.04 container installed several hundred packages, including
-          # both 32-bit and 64-bit MinGW toolchains and an unused GTK stack.
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
-            g++-mingw-w64-x86-64 \
-            gcc-mingw-w64-x86-64
-          sudo rm -rf /var/lib/apt/lists/*
-
-      - name: Install Zig
-        run: |
-          ZIG_VERSION=0.12.1
-          ZIG_BUILD=zig-linux-x86_64-$ZIG_VERSION
-          ZIG_DIR="$HOME/zig/$ZIG_BUILD"
-          mkdir -p "$HOME/zig"
-          if [ ! -x "$ZIG_DIR/zig" ]; then
-            curl --fail --location --retry 3 \
-              "https://ziglang.org/download/$ZIG_VERSION/$ZIG_BUILD.tar.xz" \
-              --output "$HOME/zig/$ZIG_BUILD.tar.xz"
-            tar -xf "$HOME/zig/$ZIG_BUILD.tar.xz" -C "$HOME/zig"
-          fi
-          printf '#!/bin/sh\nexec "%s/zig" cc -target aarch64-linux-gnu "$@"\n' \
-            "$ZIG_DIR" > "$HOME/zig/aarch64-unknown-linux-gnu-cc.sh"
-          chmod +x "$HOME/zig/aarch64-unknown-linux-gnu-cc.sh"
-          mkdir -p "$HOME/.cargo"
-          cat > "$HOME/.cargo/config.toml" <<EOF
-          [target.aarch64-unknown-linux-gnu]
-          linker = "$HOME/zig/aarch64-unknown-linux-gnu-cc.sh"
-          EOF
-
-      - name: Install ktlint
-        run: |
-          KTLINT_VERSION=1.8.0
-          mkdir -p "$HOME/.local/bin"
-          curl --fail --location --retry 3 \
-            "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint" \
-            --output "$HOME/.local/bin/ktlint"
-          chmod +x "$HOME/.local/bin/ktlint"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Set up Rust toolchain
-        run: |
-          RUST_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
-          test -n "$RUST_TOOLCHAIN"
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
-          rustup target add --toolchain "$RUST_TOOLCHAIN" \
-            aarch64-unknown-linux-gnu \
-            aarch64-linux-android \
-            armv7-linux-androideabi \
-            x86_64-linux-android \
-            x86_64-pc-windows-gnu
-
-      - name: Install Android SDK
-        run: |
-          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-
-          SDKMANAGER=$(command -v sdkmanager || true)
-          if [ -z "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
-          fi
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          # Android 37 is published under the versioned package id on the
-          # repository used by this project.
-          "$SDKMANAGER" "build-tools;36.0.0" "platforms;android-37.0" "ndk;28.1.13356709"
-
-      - name: Build and Test
-        run: |
-          cargo test
-          ./gradlew -p build-logic check
-          ./gradlew build
+  gradle_build:
+    name: "Gradle"
+    uses: ./.github/workflows/call-gradle-build.yml

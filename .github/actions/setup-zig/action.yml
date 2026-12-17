@@ -1,0 +1,32 @@
+name: "setup-zig"
+description: "Installs Zig and uses it as the linker for aarch64-unknown-linux-gnu"
+inputs:
+  version:
+    description: "Zig version to install"
+    required: false
+    default: "0.12.1"
+runs:
+  using: "composite"
+  steps:
+    - name: Install Zig ${{ inputs.version }}
+      shell: bash
+      env:
+        ZIG_VERSION: ${{ inputs.version }}
+      run: |
+        ZIG_DIR="$HOME/zig/zig-linux-x86_64-$ZIG_VERSION"
+        mkdir -p "$HOME/zig"
+        if [ ! -x "$ZIG_DIR/zig" ]; then
+          curl --fail --location --retry 3 \
+            "https://ziglang.org/download/$ZIG_VERSION/zig-linux-x86_64-$ZIG_VERSION.tar.xz" \
+            | tar -xJ -C "$HOME/zig"
+        fi
+        echo "$ZIG_DIR" >> "$GITHUB_PATH"
+
+    # Cargo can't pass the target to zig itself, so it goes through a small wrapper
+    - name: Use Zig as aarch64 linker
+      shell: bash
+      run: |
+        LINKER="$HOME/zig/aarch64-unknown-linux-gnu-cc.sh"
+        printf '#!/bin/sh\nexec zig cc -target aarch64-linux-gnu "$@"\n' > "$LINKER"
+        chmod +x "$LINKER"
+        echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=$LINKER" >> "$GITHUB_ENV"

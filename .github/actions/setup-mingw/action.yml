@@ -1,0 +1,14 @@
+name: "setup-mingw"
+description: "Installs the MinGW-w64 toolchain for x86_64-pc-windows-gnu"
+runs:
+  using: "composite"
+  steps:
+    # The large-runner already has GCC and binutils, only MinGW for Windows target is missing
+    - name: Install MinGW-w64
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --no-install-recommends -y \
+          g++-mingw-w64-x86-64 \
+          gcc-mingw-w64-x86-64
+        sudo rm -rf /var/lib/apt/lists/*
