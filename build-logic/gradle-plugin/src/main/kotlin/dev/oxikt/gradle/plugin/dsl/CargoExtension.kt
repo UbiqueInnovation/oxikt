@@ -95,10 +95,29 @@ abstract class CargoExtension(project: Project) {
     val features: SetProperty<String> = project.objects.setProperty(String::class.java)
 
     /**
-     * Android ABIs to compile for debug builds.
+     * The Cargo profile the crate is built with, see [CargoProfile]. Defaults to
+     * [CargoProfile.Release] with `-PreleaseBuild=true`, and to [CargoProfile.Dev] otherwise.
      *
-     * An empty list keeps the existing host-based defaults. Release builds always compile all
-     * supported ABIs unless a future release-specific option is added.
+     * Unlike `-PreleaseBuild=true`, it doesn't change the Rust targets: without it,
+     * [CargoProfile.Release] builds the host library of the JVM target, the [androidDebugAbis] and
+     * the Kotlin/Native targets with `--release`. It can't be [CargoProfile.Dev] with
+     * `-PreleaseBuild=true`, and it is final once the project is evaluated. In
+     * [BuildMode.Workspace], each profile builds the crates of all projects once more, so use the
+     * same profile in every project of the workspace:
+     *
+     * ```kotlin
+     * cargo {
+     *     profile = CargoProfile.Release
+     * }
+     * ```
+     */
+    val profile: Property<CargoProfile> = project.objects.property(CargoProfile::class.java)
+
+    /**
+     * Android ABIs to compile for builds without `-PreleaseBuild=true`, whatever the [profile].
+     *
+     * An empty list keeps the existing host-based defaults. Builds with `-PreleaseBuild=true`
+     * always compile all supported ABIs. The list is final once the project is evaluated.
      */
     val androidDebugAbis: ListProperty<String> =
         project.objects.listProperty(String::class.java)

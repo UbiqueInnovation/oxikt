@@ -2,6 +2,22 @@
 
 ## [Unreleased](https://github.com/UbiqueInnovation/oxikt/compare/v1.5.0...HEAD)
 
+### Added
+
+- `cargo { profile = CargoProfile.Release }` builds the crate with Cargo's release profile without
+  `-PreleaseBuild=true`, so only for the host on the JVM, for the debug ABIs on Android and for
+  the declared Kotlin/Native targets. The
+  libraries and the bindings then come from Cargo's `<triple>/release` directory, and prebuilt
+  libraries from `<triple>/release` too. The profile defaults to `CargoProfile.Release` with
+  `-PreleaseBuild=true` and to `CargoProfile.Dev` otherwise, as before. See
+  [Release profile for the debug targets](https://docs.oxikt.dev/guide/targets/#release-profile-for-the-debug-targets).
+
+### Fixed
+
+- `cargo { androidDebugAbis }` is no longer ignored when the Android target is declared before the
+  `cargo { }` block, or by a convention plugin. The plugin now selects the Android ABIs once the
+  project is evaluated, and the list can't be changed after that.
+
 ## [1.5.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.5.0) - 2026-12-04
 
 ### Added

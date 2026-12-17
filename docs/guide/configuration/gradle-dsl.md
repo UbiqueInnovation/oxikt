@@ -55,10 +55,13 @@ The installed generator is shared by all modules of a build and kept in the root
 ## `cargo { }`
 
 ```kotlin
+import dev.oxikt.gradle.plugin.dsl.CargoProfile
+
 cargo {
     packageDirectory = layout.projectDirectory
     targetDirectory = rootProject.layout.projectDirectory.dir("cargo-build")
     rustcWrapper = "sccache"
+    profile = CargoProfile.Release
     ndkVersion = "28.1.13356709"
     androidDebugAbis.add("arm64-v8a")
     features.add("logging")
@@ -79,10 +82,11 @@ cargo {
 | `buildMode`                                 | `BuildMode.Workspace`      | Build the crates of all modules together, or each on its own with `BuildMode.Individual`. See [Build modes](build-performance.md#build-modes). |
 | `rustcWrapper`                              | `$RUSTC_WRAPPER`           | Passed to Cargo as `RUSTC_WRAPPER`, for example `sccache`.                                             |
 | `rustcWorkspaceWrapper`                     | `$RUSTC_WORKSPACE_WRAPPER` | Passed to Cargo as `RUSTC_WORKSPACE_WRAPPER`.                                                          |
+| `profile`                                   | `CargoProfile.Dev`, `CargoProfile.Release` with `-PreleaseBuild=true` | Cargo's profile, without changing the Rust targets. Use one profile in all modules of a workspace. See [Targets](../targets.md#release-profile-for-the-debug-targets). |
 | `features`                                  | none                       | Cargo features for every build, passed as `--features`.                                                |
 | `prebuiltLibraries`                         | none                       | Libraries built outside of Gradle, used instead of building them. See [Build performance](build-performance.md#prebuilt-libraries). |
 | `ndkVersion`                                | newest installed           | The NDK used for Android targets. See [Targets](../targets.md#ndk).                                    |
-| `androidDebugAbis`                          | host ABI(s)                | Android ABIs built in debug builds. See [Targets](../targets.md#debug-abis).                           |
+| `androidDebugAbis`                          | host ABI(s)                | Android ABIs built without `-PreleaseBuild=true`. See [Targets](../targets.md#debug-abis).             |
 | `compilations.<target> { useCross = true }` | `false`                    | Build that Rust target with [`cross`](https://github.com/cross-rs/cross) instead of `cargo`.           |
 | `compilations.<target> { features }`        | none                       | Extra Cargo features for that Rust target, on top of `features`.                                       |
 
@@ -99,8 +103,8 @@ per-target features must not change the exported UniFFI interface, for example b
 
 | Property                         | Effect                                                                                                    |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `-PreleaseBuild=true`            | Build Rust in release mode, and for all platforms. See [Targets](../targets.md#debug-and-release-builds). |
-| `-PandroidAbis=arm64-v8a,x86_64` | Android ABIs for debug builds, if `androidDebugAbis` is not set.                                          |
+| `-PreleaseBuild=true`            | Build Rust in release mode, and for all platforms. See [Targets](../targets.md#debug-and-release-builds). For release mode alone, use `cargo { profile }`. |
+| `-PandroidAbis=arm64-v8a,x86_64` | Android ABIs for builds without `-PreleaseBuild=true`, if `androidDebugAbis` is not set.                  |
 
 ## Tasks
 
@@ -108,7 +112,7 @@ per-target features must not change the exported UniFFI interface, for example b
 | ---------------------------------------- | --------------------------------------------------------------------------------- |
 | `buildBindings`                          | Generate the Kotlin bindings into `build/uniffi/bindings/`. Runs on IDE sync too. |
 | `installBindgen`                         | Install the binding generator.                                                    |
-| `cargoBuild<RustTarget><Debug\|Release>` | Build the crate for one Rust target, e.g. `cargoBuildAarch64AppleDarwinDebug`.    |
+| `cargoBuild<RustTarget><Debug\|Release>` | Build the crate for one Rust target, e.g. `cargoBuildAarch64AppleDarwinDebug`. The suffix follows `-PreleaseBuild`, the profile `cargo { profile }`. |
 | `buildLibraryForBindings`                | Build the host library the bindings are generated from.                           |
 
 You don't normally run these yourself. The Kotlin compile tasks depend on them.
