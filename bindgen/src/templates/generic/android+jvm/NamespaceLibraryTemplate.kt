@@ -72,7 +72,7 @@ internal interface UniffiLib : Library {
             uniffiLoadLibrary("{{ ci.namespace() }}", "{{ config.cdylib_name() }}", UniffiLib::class.java)
             .also { lib: UniffiLib ->
                 uniffiCheckContractApiVersion(lib)
-                {%- if !config.omit_checksums() %}
+                {%- if !(config.omit_checksums() || ci.skip_checksum_checks) %}
                 uniffiCheckApiChecksums(lib)
                 {%- endif %}
                 {% for init_fn in self.initialization_fns() -%}
@@ -104,7 +104,7 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
         throw RuntimeException("UniFFI contract version mismatch: try cleaning and rebuilding your project")
     }
 }
-{% if !config.omit_checksums() %}
+{% if !(config.omit_checksums() || ci.skip_checksum_checks) %}
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     {%- for (name, expected_checksum) in ci.iter_checksums() %}
