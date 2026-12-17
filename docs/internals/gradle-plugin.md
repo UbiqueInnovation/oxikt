@@ -26,10 +26,14 @@ Source: `build-logic/gradle-plugin/src/main/kotlin/dev/oxikt/gradle/plugin/`.
    the library name and the target directory (`CargoInfo`).
 4. Registers `installBindgen`, the host build and `buildBindings`.
 5. Reacts to the Kotlin Multiplatform plugin. For every Kotlin target it recognises
-   (`BuildTarget.fromTargetName`) it registers Cargo builds and wires the outputs, see below.
+   (`BuildTarget.fromTargetName`) it registers Cargo builds and wires the outputs, see below,
+   except the Android ABIs.
 6. In `afterEvaluate`, checks that the KMP plugin is applied, that a `generateFrom*` call was made,
    that `cargo { profile }` isn't `CargoProfile.Dev` with `-PreleaseBuild`, and that cinterop
-   commonization is on if there is a native target. It also makes
+   commonization is on if there is a native target. It finalizes `cargo { androidDebugAbis }`,
+   selects the Android ABIs, and registers their `cargoBuild*Android*` tasks into
+   `mergeUniffiAndroidJniLibs`. The android target usually exists before the build script's
+   `cargo { }` block runs, so an android target declared after this fails. It also makes
    `prepareKotlinIdeaImport` depend on `buildBindings`, so the IDE sees generated code after a sync.
 
 Everything is configuration-cache compatible. Extensions hold `ObjectFactory`, not `Project`, and

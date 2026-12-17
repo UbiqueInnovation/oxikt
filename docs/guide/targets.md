@@ -186,8 +186,9 @@ cargo {
 
 ### Debug ABIs
 
-In debug builds the plugin compiles for the ABI(s) matching your machine: `arm64-v8a` on ARM hosts,
-and `x86_64` plus `arm64-v8a` on x86 hosts. To compile only what your device needs:
+In builds without `-PreleaseBuild=true` the plugin compiles for the ABI(s) matching your machine:
+`arm64-v8a` on ARM hosts, and `x86_64` plus `arm64-v8a` on x86 hosts. To compile only what your
+device needs:
 
 ```bash
 ./gradlew :app:assembleDebug -PandroidAbis=arm64-v8a

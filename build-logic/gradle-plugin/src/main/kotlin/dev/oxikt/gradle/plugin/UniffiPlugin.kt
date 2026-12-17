@@ -171,6 +171,8 @@ class UniffiPlugin : Plugin<Project> {
         )
 
         var hasNativeTarget: Boolean = false
+        var androidJniLibrariesTask: TaskProvider<MergeLibrariesTask>? = null
+        var androidAbisSelected: Boolean = false
         project.pluginManager.withPlugin(Plugins.KMP_PLUGIN) {
             val kmpExtension =
                 project.extensions.getByType(KotlinMultiplatformExtension::class.java)
@@ -212,7 +214,13 @@ class UniffiPlugin : Plugin<Project> {
                             ?.let { jvmRuntimeClasspath.from(it) }
                     }
 
-                    BuildTarget.Android ->
+                    BuildTarget.Android -> {
+                        // The ABIs are selected in `afterEvaluate`, a later target would get none.
+                        if (androidAbisSelected) {
+                            throw GradleException(
+                                "The android target must be declared before the project is evaluated."
+                            )
+                        }
                         project.configureAndroidTarget(
                             kmpExtension = kmpExtension,
                             androidMain = kmpExtension.sourceSets.maybeCreate("androidMain"),
@@ -222,10 +230,9 @@ class UniffiPlugin : Plugin<Project> {
                                 buildTarget = BuildTarget.Android,
                                 cargoInfo = cargoInfo,
                                 isRelease = isRelease,
-                                rustTargets = project.androidRustTargets(isRelease)
-                                    .filter { it.abiName != null },
-                                leafName = { it.abiName!! }
-                            ),
+                                // The ABIs are added once the project is evaluated, see below.
+                                rustTargets = emptyList(),
+                            ).also { androidJniLibrariesTask = it },
                             hostLibrariesTask = project.registerMergeLibrariesTask(
                                 taskName = Tasks.MERGE_ANDROID_HOST_TEST_LIBRARIES,
                                 buildTarget = BuildTarget.AndroidLocal,
@@ -235,6 +242,7 @@ class UniffiPlugin : Plugin<Project> {
                             ),
                             jvmRuntimeClasspath = jvmRuntimeClasspath,
                         )
+                    }
 
                     in BuildTarget.nativeTargets -> {
                         hasNativeTarget = true
@@ -289,6 +297,21 @@ class UniffiPlugin : Plugin<Project> {
             if (isRelease && !releaseProfile.get()) {
                 throw GradleException(
                     "cargo { profile = CargoProfile.Dev } can't be combined with -PreleaseBuild=true."
+                )
+            }
+
+            // The android target usually exists before the build script's `cargo { }` block
+            // runs, so its ABIs are only selected here.
+            cargoExtension.androidDebugAbis.finalizeValue()
+            androidAbisSelected = true
+            androidJniLibrariesTask?.let { task ->
+                evaluated.addMergedLibraries(
+                    task = task,
+                    buildTarget = BuildTarget.Android,
+                    cargoInfo = cargoInfo,
+                    isRelease = isRelease,
+                    rustTargets = evaluated.androidRustTargets(isRelease).filter { it.abiName != null },
+                    leafName = { it.abiName!! },
                 )
             }
 
@@ -600,6 +623,24 @@ class UniffiPlugin : Plugin<Project> {
         rustTargets: List<BuildTarget.RustTarget> = buildTarget.rustTargets(isRelease),
         leafName: (BuildTarget.RustTarget) -> String = { it.jarLibraryPath },
     ): TaskProvider<MergeLibrariesTask> {
+        val task = tasks.register(taskName, MergeLibrariesTask::class.java) { task ->
+            task.outputDirectory.convention(
+                layout.buildDirectory.dir(librariesPath(buildTarget.sourceSetName))
+            )
+        }
+        addMergedLibraries(task, buildTarget, cargoInfo, isRelease, rustTargets, leafName)
+        return task
+    }
+
+    /** Registers the [CargoBuildTask]s for [rustTargets] and adds their libraries to [task]. */
+    private fun Project.addMergedLibraries(
+        task: TaskProvider<MergeLibrariesTask>,
+        buildTarget: BuildTarget,
+        cargoInfo: CargoInfo,
+        isRelease: Boolean,
+        rustTargets: List<BuildTarget.RustTarget>,
+        leafName: (BuildTarget.RustTarget) -> String,
+    ) {
         val cargoBuilds = rustTargets.map { rustTarget ->
             rustTarget to registerCargoBuildTask(
                 rustTarget = rustTarget,
@@ -612,13 +653,9 @@ class UniffiPlugin : Plugin<Project> {
                 },
             )
         }
-        return tasks.register(taskName, MergeLibrariesTask::class.java) { task ->
-            task.outputDirectory.convention(
-                layout.buildDirectory.dir(librariesPath(buildTarget.sourceSetName))
-            )
-
+        task.configure { merge ->
             cargoBuilds.forEach { (rustTarget, cargoBuild) ->
-                task.library(
+                merge.library(
                     directoryName = leafName(rustTarget),
                     files = library(cargoInfo, rustTarget, buildTarget.usesDynamicLibrary, cargoBuild),
                 )

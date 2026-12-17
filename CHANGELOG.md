@@ -12,6 +12,12 @@
   `-PreleaseBuild=true` and to `CargoProfile.Dev` otherwise, as before. See
   [Release profile for the debug targets](https://docs.oxikt.dev/guide/targets/#release-profile-for-the-debug-targets).
 
+### Fixed
+
+- `cargo { androidDebugAbis }` is no longer ignored when the Android target is declared before the
+  `cargo { }` block, or by a convention plugin. The plugin now selects the Android ABIs once the
+  project is evaluated, and the list can't be changed after that.
+
 ## [1.5.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.5.0) - 2026-12-04
 
 ### Added

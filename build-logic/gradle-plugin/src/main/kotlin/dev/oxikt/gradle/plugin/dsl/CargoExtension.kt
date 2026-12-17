@@ -117,7 +117,7 @@ abstract class CargoExtension(project: Project) {
      * Android ABIs to compile for builds without `-PreleaseBuild=true`, whatever the [profile].
      *
      * An empty list keeps the existing host-based defaults. Builds with `-PreleaseBuild=true`
-     * always compile all supported ABIs.
+     * always compile all supported ABIs. The list is final once the project is evaluated.
      */
     val androidDebugAbis: ListProperty<String> =
         project.objects.listProperty(String::class.java)
