@@ -8,7 +8,8 @@ use std::sync::Arc;
 use uniffi_kmm_example_custom_types::Handle;
 use uniffi_kmm_fixture_ext_types_custom_types::{ANestedGuid, Guid, Ouid};
 use uniffi_kmm_fixture_ext_types_external_crate::{
-    ExternalCrateDictionary, ExternalCrateInterface, ExternalCrateNonExhaustiveEnum,
+    ExternalCrateDictionary, ExternalCrateEnumInterface, ExternalCrateInterface,
+    ExternalCrateNonExhaustiveEnum, ExternalCrateTrait,
 };
 use uniffi_kmm_fixture_ext_types_sub_lib::SubLibType;
 use uniffi_kmm_fixture_ext_types_uniffi_one::{
@@ -40,6 +41,7 @@ pub struct CombinedType {
 
     pub ecd: ExternalCrateDictionary,
     pub ecnee: ExternalCrateNonExhaustiveEnum,
+    pub ecei: ExternalCrateEnumInterface,
 }
 
 fn get_combined_type(existing: Option<CombinedType>) -> CombinedType {
@@ -72,6 +74,7 @@ fn get_combined_type(existing: Option<CombinedType>) -> CombinedType {
 
         ecd: ExternalCrateDictionary { sval: "ecd".into() },
         ecnee: ExternalCrateNonExhaustiveEnum::One,
+        ecei: ExternalCrateEnumInterface::Whatever,
     })
 }
 
@@ -192,6 +195,23 @@ fn get_uniffi_one_proc_macro_type(t: UniffiOneProcMacroType) -> UniffiOneProcMac
 
 fn get_external_crate_interface(val: String) -> Arc<ExternalCrateInterface> {
     Arc::new(ExternalCrateInterface::new(val))
+}
+
+// An implementation of a trait defined in a crate which doesn't use UniFFI.
+struct ExternalCrateTraitImpl;
+
+impl ExternalCrateTrait for ExternalCrateTraitImpl {
+    fn hello(&self) -> String {
+        "external crate trait says hello".to_string()
+    }
+}
+
+fn get_external_crate_trait() -> Arc<dyn ExternalCrateTrait> {
+    Arc::new(ExternalCrateTraitImpl)
+}
+
+fn invoke_external_crate_trait(t: Arc<dyn ExternalCrateTrait>) -> String {
+    t.hello()
 }
 
 fn get_uniffi_one_udl_trait(

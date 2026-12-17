@@ -65,6 +65,12 @@ class ExtTypesTest {
 
         ct.ecd.sval shouldBe "ecd"
         getExternalCrateInterface("foo").value() shouldBe "foo"
+        ct.ecei shouldBe ExternalCrateEnumInterface.WHATEVER
+
+        // A remote trait: implemented in Rust only, passed out and back in.
+        val ect = getExternalCrateTrait()
+        ect.hello() shouldBe "external crate trait says hello"
+        invokeExternalCrateTrait(ect) shouldBe "external crate trait says hello"
     }
 
     /**
