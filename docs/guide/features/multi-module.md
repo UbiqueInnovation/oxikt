@@ -60,7 +60,7 @@ Depend on the shared crate in Cargo, and use its types:
 ```toml
 # mod-a/Cargo.toml
 [dependencies]
-uniffi = "0.32.0"
+uniffi = "0.33.0"
 uniffi-kmm-fixture-multi-rust-common = { path = "../rust-common" }
 ```
 

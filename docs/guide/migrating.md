@@ -3,6 +3,12 @@
 The full list of changes is in the
 [changelog](https://github.com/UbiqueInnovation/oxikt/blob/main/CHANGELOG.md).
 
+## From 1.5.x (UniFFI 0.32)
+
+The next release moves to UniFFI 0.33. Update your crate's `uniffi` dependency to `0.33.0`. See
+UniFFI's [changelog](https://github.com/mozilla/uniffi-rs/blob/main/CHANGELOG.md) for the
+Rust-side changes. The generated Kotlin API stays the same.
+
 ## From 1.3.x: OxiKT
 
 Up to version 1.3.5, OxiKT was called UniFFI Kotlin Multiplatform Bindings and published under

@@ -18,6 +18,8 @@ use std::sync::{Arc, Mutex};
 pub enum ByteError {
     #[error("no bytes")]
     Empty,
+    #[error("rejected")]
+    Rejected,
 }
 
 pub fn sum_bytes(data: &[u8]) -> u64 {
@@ -47,6 +49,17 @@ pub fn sum_non_empty_bytes(data: &[u8]) -> Result<u64, ByteError> {
         return Err(ByteError::Empty);
     }
     Ok(sum_bytes(data))
+}
+
+pub fn fill_bytes(data: &mut [u8]) {
+    for (i, byte) in data.iter_mut().enumerate() {
+        *byte = i as u8;
+    }
+}
+
+pub fn fill_then_fail(data: &mut [u8]) -> Result<(), ByteError> {
+    data.fill(0xAA);
+    Err(ByteError::Rejected)
 }
 
 /// Keeps a copy of everything it has been lent, so a test can check that what Rust read
@@ -94,6 +107,21 @@ pub fn proc_sum_keyword_named_bytes(object: &[u8]) -> u64 {
     sum_bytes(object)
 }
 
+#[uniffi::export]
+pub fn proc_increment_bytes(data: &mut [u8]) {
+    for byte in data.iter_mut() {
+        *byte = byte.wrapping_add(1);
+    }
+}
+
+/// A shared and a mutable borrow in one call.
+#[uniffi::export]
+pub fn proc_xor_bytes(key: &[u8], data: &mut [u8]) {
+    for (byte, k) in data.iter_mut().zip(key.iter().cycle()) {
+        *byte ^= k;
+    }
+}
+
 #[derive(uniffi::Object)]
 pub struct ProcByteSink {
     seen: Mutex<Vec<u8>>,
@@ -116,6 +144,14 @@ impl ProcByteSink {
 
     fn contents(&self) -> Vec<u8> {
         self.seen.lock().unwrap().clone()
+    }
+
+    /// Copies as much of what it has seen as fits into `out`, returning how much that was.
+    fn copy_into(&self, out: &mut [u8]) -> u64 {
+        let seen = self.seen.lock().unwrap();
+        let n = seen.len().min(out.len());
+        out[..n].copy_from_slice(&seen[..n]);
+        n as u64
     }
 }
 

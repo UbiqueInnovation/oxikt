@@ -7,6 +7,12 @@ namespace docstring {
     /// <second-line>
     void test_multiline();
 
+    /// <docstring-comment-open> contains a /* in the text
+    void test_comment_open();
+
+    /// <docstring-comment-close> contains a */ in the text
+    void test_comment_close();
+
     [Throws=AssociatedErrorTest] void test_without_docstring();
 };
 

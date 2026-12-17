@@ -8,7 +8,13 @@ use std::{env, path::PathBuf};
 use anyhow::Context;
 use camino::Utf8PathBuf;
 use clap::Parser;
-use uniffi_bindgen_kotlin_multiplatform::{KotlinBindingGenerator, PackageNameOverride};
+use uniffi_bindgen::{
+    cargo_metadata::CrateConfigSupplier, BindgenLoader, BindgenPaths, BindgenPathsLayer,
+    CargoMetadataOptions, GlobalConfig,
+};
+use uniffi_bindgen_kotlin_multiplatform::{
+    GenerateOptions, GenerationSettings, KotlinBindingGenerator, PackageNameOverride,
+};
 
 #[derive(Parser)]
 #[clap(name = "uniffi-bindgen")]
@@ -32,9 +38,8 @@ struct Cli {
     #[clap(long = "library")]
     library_mode: bool,
 
-    /// When `--library` is passed, only generate bindings for one crate.
-    /// When `--library` is not passed, use this as the crate name instead of attempting to
-    /// locate and parse Cargo.toml.
+    /// Only generate bindings for this crate. With a UDL file, it must be the crate the
+    /// UDL file belongs to.
     #[clap(long = "crate")]
     crate_name: Option<String>,
 
@@ -108,7 +113,7 @@ fn main() -> anyhow::Result<()> {
             let crate_name = match &crate_name {
                 Some(crate_name) => Some(crate_name.clone()),
                 None if library_mode => Some(
-                    uniffi_bindgen::library_mode::calc_cdylib_name(&source)
+                    uniffi_bindgen::calc_cdylib_name(&source)
                         .with_context(|| {
                             format!("cannot derive the crate name from {source}, pass --crate")
                         })?
@@ -127,43 +132,72 @@ fn main() -> anyhow::Result<()> {
         package_name_override,
     };
 
-    if library_mode {
+    let mut paths = BindgenPaths::default();
+    let (out_dir, cdylib) = if library_mode {
         if lib_file.is_some() {
             panic!("--lib-file is not compatible with --library.")
         }
         let out_dir = out_dir.expect("--out-dir is required when using --library");
 
-        let config_supplier = {
-            use uniffi_bindgen::cargo_metadata::CrateConfigSupplier;
-            let mut cmd = cargo_metadata::MetadataCommand::new();
-            cmd.cargo_path(get_cargo_path());
-            if metadata_no_deps {
-                cmd.no_deps();
-            }
-            let metadata = cmd.exec().context("error running cargo metadata")?;
-            CrateConfigSupplier::from(metadata)
-        };
-
-        uniffi_bindgen::library_mode::generate_bindings(
-            &source,
-            crate_name,
-            &binding_generator,
-            &config_supplier,
-            config.as_deref(),
-            &out_dir,
-            try_format_code,
-        )?;
+        let mut cmd = cargo_metadata::MetadataCommand::new();
+        cmd.cargo_path(get_cargo_path());
+        if metadata_no_deps {
+            cmd.no_deps();
+        }
+        let metadata = cmd.exec().context("error running cargo metadata")?;
+        paths.add_layer(CrateConfigSupplier::from_cargo_metadata(
+            metadata,
+            CargoMetadataOptions {
+                no_deps: metadata_no_deps,
+                ..Default::default()
+            },
+        ));
+        let cdylib = uniffi_bindgen::calc_cdylib_name(&source).map(ToOwned::to_owned);
+        (out_dir, cdylib)
     } else {
-        uniffi_bindgen::generate_external_bindings(
-            &binding_generator,
-            source,
-            config,
-            out_dir,
-            lib_file,
-            crate_name.as_deref(),
-            try_format_code,
-        )?;
-    }
+        // The crate of a UDL file is the one around it, `<crate root>/src/<name>.udl`.
+        let crate_root = uniffi_bindgen::guess_crate_root(&source)
+            .context("Failed to guess crate root")?
+            .to_owned();
+        let out_dir = match out_dir {
+            Some(out_dir) => out_dir,
+            None => source
+                .parent()
+                .context("UDL file has no parent folder")?
+                .to_owned(),
+        };
+        paths.add_layer(UdlCrateRoot(crate_root));
+        let cdylib = lib_file
+            .as_deref()
+            .and_then(uniffi_bindgen::calc_cdylib_name)
+            .map(ToOwned::to_owned);
+        (out_dir, cdylib)
+    };
 
-    Ok(())
+    // `--config` keeps its old meaning, a flat TOML merged over every crate's `uniffi.toml`, so
+    // the loader gets no global config.
+    let loader = BindgenLoader::new(paths, GlobalConfig::default());
+    binding_generator.generate(
+        &loader,
+        &GenerateOptions {
+            source,
+            lib_file,
+            config_override: config,
+            crate_filter: crate_name,
+            settings: GenerationSettings {
+                out_dir,
+                try_format_code,
+                cdylib,
+            },
+        },
+    )
+}
+
+/// Resolves every crate to the root of the crate that holds the UDL file.
+struct UdlCrateRoot(Utf8PathBuf);
+
+impl BindgenPathsLayer for UdlCrateRoot {
+    fn get_crate_root(&self, _crate_name: &str) -> Option<Utf8PathBuf> {
+        Some(self.0.clone())
+    }
 }

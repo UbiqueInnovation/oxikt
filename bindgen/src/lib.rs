@@ -6,10 +6,10 @@
 
 use std::{collections::HashMap, fs::File, io::Write, process::Command};
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 use camino::{Utf8Path, Utf8PathBuf};
 use fs_err as fs;
-use uniffi_bindgen::{BindingGenerator, Component, ComponentInterface, GenerationSettings};
+use uniffi_bindgen::{BindgenLoader, Component, ComponentInterface};
 
 mod gen_kotlin_multiplatform;
 use gen_kotlin_multiplatform::{generate_bindings, Config};
@@ -29,17 +29,92 @@ pub struct PackageNameOverride {
     pub package_name: String,
 }
 
-impl BindingGenerator for KotlinBindingGenerator {
-    type Config = Config;
+/// What to generate bindings from and where to write them.
+pub struct GenerateOptions {
+    /// A library file (`--library`) or a UDL file.
+    pub source: Utf8PathBuf,
+    /// Proc-macro metadata to add to the UDL's interface. UDL mode only.
+    pub lib_file: Option<Utf8PathBuf>,
+    /// A flat TOML file merged over every crate's `uniffi.toml`.
+    pub config_override: Option<Utf8PathBuf>,
+    /// Only write the bindings of this crate.
+    pub crate_filter: Option<String>,
+    pub settings: GenerationSettings,
+}
 
-    fn new_config(&self, root_toml: &toml::value::Value) -> Result<Self::Config> {
+/// The settings shared by all components of one run.
+#[derive(Debug, Default)]
+pub struct GenerationSettings {
+    pub out_dir: Utf8PathBuf,
+    pub try_format_code: bool,
+    /// The library name derived from `--library`, used as the default `cdylib_name`.
+    pub cdylib: Option<String>,
+}
+
+impl KotlinBindingGenerator {
+    /// Load the components of `options.source` with `loader` and write their bindings.
+    ///
+    /// This follows the steps of the library mode `uniffi_bindgen` had before 0.33: load the
+    /// configs, update them, derive the FFI functions, then filter by crate and write.
+    pub fn generate(&self, loader: &BindgenLoader, options: &GenerateOptions) -> Result<()> {
+        let metadata = loader.load_metadata(&options.source)?;
+        if let Some(crate_filter) = &options.crate_filter {
+            if !metadata.contains_key(crate_filter) {
+                bail!(
+                    "Crate {crate_filter} not found in {}, found: {}",
+                    options.source,
+                    metadata.keys().cloned().collect::<Vec<_>>().join(", ")
+                );
+            }
+        }
+        let mut cis = loader.load_cis(&options.source, metadata)?;
+        if let Some(lib_file) = &options.lib_file {
+            for ci in &mut cis {
+                uniffi_bindgen::macro_metadata::add_to_ci_from_library(ci, lib_file)?;
+            }
+        }
+
+        let config_override = options
+            .config_override
+            .as_deref()
+            .map(load_toml_table)
+            .transpose()?;
+        let mut components = loader.load_components(cis, |_, mut toml| {
+            if let (Some(table), Some(config_override)) = (toml.as_table_mut(), &config_override) {
+                uniffi_bindgen::merge_toml(table, config_override.clone())?;
+            }
+            self.new_config(&toml).context("loading toml")
+        })?;
+
+        self.update_component_configs(&options.settings, &mut components)?;
+
+        // Derive the FFI functions after the configs had a chance to update any names.
+        for c in &mut components {
+            c.ci.derive_ffi_funcs()
+                .context("Failed to derive FFI functions")?;
+        }
+        // `load_cis` already gave every CI a copy of every CI, but before the FFI functions
+        // were derived. Hand out the derived copies, as library mode did.
+        let all_cis = components.iter().map(|c| c.ci.clone()).collect::<Vec<_>>();
+        for c in &mut components {
+            c.ci.set_all_component_interfaces(all_cis.clone());
+        }
+
+        if let Some(crate_filter) = &options.crate_filter {
+            components.retain(|c| c.ci.crate_name() == crate_filter);
+        }
+        fs::create_dir_all(&options.settings.out_dir)?;
+        self.write_bindings(&options.settings, &components)
+    }
+
+    fn new_config(&self, root_toml: &toml::value::Value) -> Result<Config> {
         Ok(root_toml.clone().try_into()?)
     }
 
     fn update_component_configs(
         &self,
         settings: &GenerationSettings,
-        components: &mut Vec<Component<Self::Config>>,
+        components: &mut [Component<Config>],
     ) -> Result<()> {
         // Applied before the external package mappings below are derived, so that other
         // components referencing this crate pick up the overridden package.
@@ -80,7 +155,7 @@ impl BindingGenerator for KotlinBindingGenerator {
                 .iter()
                 .map(|c| (c.ci.crate_name().to_string(), c.config.package_name())),
         );
-        for c in components {
+        for c in components.iter_mut() {
             for (ext_crate, ext_package) in &packages {
                 if ext_crate != c.ci.crate_name()
                     && !c.config.external_packages.contains_key(ext_crate)
@@ -101,7 +176,7 @@ impl BindingGenerator for KotlinBindingGenerator {
     fn write_bindings(
         &self,
         settings: &GenerationSettings,
-        components: &[Component<Self::Config>],
+        components: &[Component<Config>],
     ) -> Result<()> {
         for Component { ci, config, .. } in components {
             let bindings = generate_bindings(config, ci)?;
@@ -115,6 +190,11 @@ impl BindingGenerator for KotlinBindingGenerator {
         }
         Ok(())
     }
+}
+
+fn load_toml_table(path: &Utf8Path) -> Result<toml::value::Table> {
+    let contents = fs::read_to_string(path)?;
+    toml::from_str(&contents).with_context(|| format!("parse toml: {path}"))
 }
 
 fn write_bindings_target(

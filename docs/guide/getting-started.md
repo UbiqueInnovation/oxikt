@@ -37,7 +37,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 path = "src/commonMain/rust/lib.rs"
 
 [dependencies]
-uniffi = "0.32.0"
+uniffi = "0.33.0"
 ```
 
 The JVM and Android targets load a `cdylib`, and Kotlin/Native targets link a `staticlib`. Declare

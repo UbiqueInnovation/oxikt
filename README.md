@@ -45,7 +45,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 path = "src/commonMain/rust/lib.rs"
 
 [dependencies]
-uniffi = "0.32.0"
+uniffi = "0.33.0"
 ```
 
 Then, create a `src/commonMain/rust/lib.rs` file with the following content:
@@ -104,7 +104,7 @@ To see the complete example, check out the [quickstart example](examples/quickst
 | Requirement | Version   |
 | ----------- | --------- |
 | Rust        | `>=1.91`  |
-| UniFFI      | `=0.32.0` |
+| UniFFI      | `=0.33.0` |
 | Gradle      | `>=9.6.1` |
 | Kotlin      | `>=2.4.0` |
 | AGP         | `9.x`     |
@@ -156,7 +156,7 @@ cargo {
 
 ## Status
 
-This project provides a Gradle plugin and a binding generator for Rust libraries using UniFFI. This project is production-ready, but might be still a bit rough around the edges. If you encounter any issues, please report them in the [issue tracker](https://github.com/UbiqueInnovation/oxikt/issues). Currently `uniffi-rs` version `0.32.0` is supported. See the [HEIDI SDK](https://github.com/heidiverse/heidi-sdk) for an example of this project in production.
+This project provides a Gradle plugin and a binding generator for Rust libraries using UniFFI. This project is production-ready, but might be still a bit rough around the edges. If you encounter any issues, please report them in the [issue tracker](https://github.com/UbiqueInnovation/oxikt/issues). Currently `uniffi-rs` version `0.33.0` is supported. See the [HEIDI SDK](https://github.com/heidiverse/heidi-sdk) for an example of this project in production.
 
 If you're coming from [Uniffi Kotlin Multiplatform Bindings by Trixnity](https://gitlab.com/trixnity/uniffi-kotlin-multiplatform-bindings), then by now a lot has changed. The `dev.oxikt.gradle.plugin` replaces the Cargo plugin (`io.gitlab.trixnity.cargo.kotlin.multiplatform`), UniFFI plugin (`io.gitlab.trixnity.uniffi.kotlin.multiplatform`), and Rust plugin (`io.gitlab.trixnity.rust.kotlin.multiplatform`). The new plugin provides a unified DSL for all configuration much faster configuration and build logic execution. If you're looking for and upgrade to the trixnity plugin, check out the `v0.7.0` release, which was the last release before the rewrite.
 

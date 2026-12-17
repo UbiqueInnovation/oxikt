@@ -20,6 +20,16 @@ pub enum ExternalCrateNonExhaustiveEnum {
     Two,
 }
 
+// An enum with a variant that holds data, described in UDL as `[Enum, Remote] interface`.
+pub enum ExternalCrateEnumInterface {
+    Whatever,
+}
+
+// A trait, exposed as a remote trait interface. Only Rust can implement it.
+pub trait ExternalCrateTrait: Send + Sync {
+    fn hello(&self) -> String;
+}
+
 // This type is referenced as an "external" type as an interface.
 impl ExternalCrateInterface {
     pub fn new(sval: String) -> Self {

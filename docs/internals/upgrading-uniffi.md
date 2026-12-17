@@ -34,7 +34,7 @@ mostly a matter of porting what changed in the upstream Kotlin generator to the 
 
 ## Things that changed in past upgrades
 
-These are the kinds of changes to look out for. All of them happened between 0.28 and 0.32:
+These are the kinds of changes to look out for. All of them happened between 0.28 and 0.33:
 
 - Objects changed from raw pointers to opaque `u64` handles (0.30).
 - `Type::External` was removed. External types became a query on the `ComponentInterface` (0.29).
@@ -45,3 +45,9 @@ These are the kinds of changes to look out for. All of them happened between 0.2
 - The custom type keys in `uniffi.toml` were renamed from `into_custom` / `from_custom` to `lift` /
   `lower` (0.29.1). Both are still accepted.
 - Methods and trait exports on records and enums were added (0.31).
+- The library-mode API (`BindingGenerator`, `GenerationSettings`, `library_mode`,
+  `generate_external_bindings`) was removed in favour of `BindgenLoader` (0.33).
+- `&mut [u8]` arguments were added. They cross the FFI like `&[u8]`, and `Argument::by_ref()`
+  became `is_borrowed()` (0.33).
+- `ComponentInterface::skip_checksum_checks` tells the bindings to skip the checksum checks, for
+  interfaces read from Rust sources (0.33).

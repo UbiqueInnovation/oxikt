@@ -55,7 +55,8 @@
 // into the caller's buffer plus a length - rather than being copied into a `RustBuffer`.
 // Rust reads through that pointer and must not outlive the call, so the buffer has to be
 // held still for its whole duration: pinned on Kotlin/Native, copied into native memory
-// on JNA.
+// on JNA. A `&mut [u8]` (`[ByMutRef] bytes`, uniffi 0.33) takes the same route through
+// `withForeignBytesMut`, which on JNA also copies Rust's writes back.
 //
 // So the call gets wrapped: one `withForeignBytes` per borrowed argument, nesting if
 // there is more than one, with `arg_list_lowered` passing the bound name straight through
@@ -63,7 +64,9 @@
 -#}
 {%- macro byref_bytes_open(func) %}
 {%- for arg in func.arguments() %}
-{%- if arg|is_borrowed_bytes %}
+{%- if arg|is_borrowed_bytes_mut %}
+    withForeignBytesMut({{ arg.name()|var_name }}) { {{ arg|borrowed_bytes_var_name }} ->
+{%- else if arg|is_borrowed_bytes %}
     withForeignBytes({{ arg.name()|var_name }}) { {{ arg|borrowed_bytes_var_name }} ->
 {%- endif %}
 {%- endfor %}

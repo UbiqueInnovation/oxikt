@@ -54,6 +54,10 @@ pub fn test() -> Result<(), ErrorTest> {
 
 pub fn test_multiline() {}
 
+pub fn test_comment_open() {}
+
+pub fn test_comment_close() {}
+
 pub fn test_without_docstring() -> Result<(), AssociatedErrorTest> {
     Ok(())
 }
