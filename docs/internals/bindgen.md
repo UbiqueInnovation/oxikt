@@ -6,7 +6,7 @@ Source: `bindgen/`. The crate `uniffi_bindgen_kotlin_multiplatform` builds the b
 | File | Role |
 | --- | --- |
 | `src/main.rs` | CLI. Library mode (`--library`) or UDL mode, `--crate`, `--out-dir`. |
-| `src/lib.rs` | `KotlinBindingGenerator`, the `BindingGenerator` implementation, and writing files. |
+| `src/lib.rs` | `KotlinBindingGenerator`: loads the components, updates their configs, writes the files. |
 | `src/gen_kotlin_multiplatform/mod.rs` | `Config`, the `CodeType` trait, `KotlinCodeOracle`, the template structs, askama filters. |
 | `src/gen_kotlin_multiplatform/{primitives,miscellany,compounds,record,enum_,variant,object,callback_interface,custom}.rs` | One `CodeType` implementation per kind of type. |
 | `src/templates/` | The askama templates. |
@@ -14,20 +14,28 @@ Source: `bindgen/`. The crate `uniffi_bindgen_kotlin_multiplatform` builds the b
 
 ## Flow
 
-`main.rs` calls `uniffi_bindgen::library_mode::generate_bindings` (or
-`generate_external_bindings` for UDL) with our generator. UniFFI then calls:
+`main.rs` sets up a `uniffi_bindgen::BindgenLoader`. In library mode it finds the crates through
+`cargo metadata`. In UDL mode the only crate is the one around the UDL file
+(`<crate root>/src/<name>.udl`). Then `KotlinBindingGenerator::generate`:
 
-1. `new_config`: deserialise each crate's `uniffi.toml` into `Config`.
-2. `update_component_configs`: apply the `--package-name` override, if given, to the selected
+1. Loads the metadata and the `ComponentInterface`s from the library or the UDL file, and with
+   `--lib-file` adds the library's proc-macro metadata to the UDL's interface.
+2. Deserialises each crate's `uniffi.toml` into `Config`. `--config` is a flat TOML file merged
+   over every crate's config. It is not UniFFI's global config file, which has `[defaults]` and
+   `[crates.<name>]` sections.
+3. `update_component_configs`: apply the `--package-name` override, if given, to the selected
    crate (`--crate`, or the crate derived from the library file name). It must happen here, before
    the package map below is built, so that other crates importing this one see the new package.
    Then default `package_name` to `dev.oxikt.<namespace>` and `cdylib_name`
    to the library's name, then build a crate → package map over all components and add it to every
    component's `external_packages`. You will see `Adding external package mapping for crate …` in
    the build log. That is this step.
-3. `write_bindings`: for each component, `generate_bindings(config, ci)` renders six strings, which
-   are written to `{common,jvm,android,native}Main/kotlin/<package>/<namespace>.<target>.kt` and to
-   the two headers.
+4. Derives the FFI functions, then gives every interface a copy of all the others, now with their
+   FFI functions.
+5. `write_bindings`: for each component, or only the `--crate` one, `generate_bindings(config, ci)`
+   renders six strings, which are written to
+   `{common,jvm,android,native}Main/kotlin/<package>/<namespace>.<target>.kt` and to the two
+   headers.
 
 ## Two-pass rendering
 

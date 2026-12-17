@@ -54,10 +54,10 @@ For completeness, this is what the Rust side of a UDL crate looks like:
 ```toml
 # Cargo.toml
 [dependencies]
-uniffi = "0.32.0"
+uniffi = "0.33.0"
 
 [build-dependencies]
-uniffi = { version = "0.32.0", features = ["build"] }
+uniffi = { version = "0.33.0", features = ["build"] }
 ```
 
 ```rust

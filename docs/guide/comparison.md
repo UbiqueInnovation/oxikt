@@ -26,7 +26,7 @@ not several modules depending on the same shared module.
 
 ### Versions
 
-This project currently supports newer versions: UniFFI `0.32.0` (Gobley: `0.29`) and AGP 9 with
+This project currently supports newer versions: UniFFI `0.33.0` (Gobley: `0.29`) and AGP 9 with
 the Android Kotlin Multiplatform library plugin (Gobley: AGP 8).
 
 ### Targets

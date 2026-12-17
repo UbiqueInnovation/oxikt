@@ -2,6 +2,24 @@
 
 ## [Unreleased](https://github.com/UbiqueInnovation/oxikt/compare/v1.5.0...HEAD)
 
+### Added
+
+- `&mut [u8]` arguments (`[ByMutRef] bytes` in UDL). Rust writes to the caller's `ByteArray`: in
+  place on Kotlin/Native, and copied back after the call on the JVM and Android.
+- Remote trait interfaces (`#[uniffi::export(remote)]`, `[Trait, Remote]` in UDL), for traits
+  defined in crates that don't use UniFFI. Only Rust can implement them.
+
+### Changed
+
+- Update UniFFI to 0.33.0. **Breaking**: update your crate's `uniffi` dependency to `0.33.0`. See
+  [Migrating](https://docs.oxikt.dev/guide/migrating/).
+- The binding generator's `--crate` option no longer sets the crate name of a UDL file. The crate
+  name always comes from the `Cargo.toml` next to it, and `--crate` must match it.
+
+### Fixed
+
+- Docstrings containing `/*` or `*/` no longer break the generated Kotlin.
+
 ## [1.5.0](https://github.com/UbiqueInnovation/oxikt/releases/tag/v1.5.0) - 2026-12-04
 
 ### Added

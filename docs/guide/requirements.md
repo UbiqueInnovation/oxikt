@@ -3,7 +3,7 @@
 | Requirement | Version |
 | --- | --- |
 | Rust | `>= 1.91` |
-| UniFFI | `= 0.32.0` |
+| UniFFI | `= 0.33.0` |
 | Gradle | `>= 9.6.1` |
 | Kotlin | `>= 2.4.0` |
 | Android Gradle Plugin | `9.x`, only if you build for Android |
