@@ -14,6 +14,9 @@ class DocstringProcMacroTest {
     fun run() {
         test()
         testMultiline()
+        // The docstrings contain `/*` and `*/`, which must not break the generated comments.
+        testCommentOpen()
+        testCommentClose()
 
         EnumTest.ONE
         EnumTest.TWO

@@ -1448,7 +1448,12 @@ mod filters {
         _: &dyn askama::Values,
         spaces: &i32,
     ) -> Result<String, askama::Error> {
-        let middle = textwrap::indent(&textwrap::dedent(docstring.as_ref()), " * ");
+        // A `*/` would end the comment early, and a `/*` opens a nested one in Kotlin.
+        let escaped = docstring
+            .as_ref()
+            .replace("*/", "*\\/")
+            .replace("/*", "/\\*");
+        let middle = textwrap::indent(&textwrap::dedent(&escaped), " * ");
         let wrapped = format!("/**\n{middle}\n */");
 
         let spaces = usize::try_from(*spaces).unwrap_or_default();

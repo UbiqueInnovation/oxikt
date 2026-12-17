@@ -90,6 +90,14 @@ pub fn test() -> Result<(), ErrorTest> {
 #[uniffi::export]
 pub fn test_multiline() {}
 
+/// <docstring-comment-open> contains a /* in the text
+#[uniffi::export]
+pub fn test_comment_open() {}
+
+/// <docstring-comment-close> contains a */ in the text
+#[uniffi::export]
+pub fn test_comment_close() {}
+
 #[uniffi::export]
 pub fn test_without_docstring() -> Result<(), AssociatedErrorTest> {
     Ok(())
