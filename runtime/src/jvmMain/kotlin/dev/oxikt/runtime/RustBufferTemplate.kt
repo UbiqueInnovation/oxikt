@@ -119,6 +119,33 @@ inline fun <R> withForeignBytes(value: ByteArray, block: (ForeignBytesByValue) -
     }
 }
 
+/**
+ * [withForeignBytes] for a `&mut [u8]` / `[ByMutRef] bytes` argument: Rust may write to the
+ * bytes it is lent.
+ *
+ * Rust writes to the native copy, so the copy is written back into [value] once [block]
+ * returns, also when it throws, since Rust may have written part of the bytes before
+ * failing. That matches Kotlin/Native, where Rust writes to the pinned array itself.
+ */
+inline fun <R> withForeignBytesMut(value: ByteArray, block: (ForeignBytesByValue) -> R): R {
+    val foreignBytes = ForeignBytesByValue()
+    if (value.isEmpty()) {
+        foreignBytes.len = 0
+        foreignBytes.data = null
+        return block(foreignBytes)
+    }
+    return com.sun.jna.Memory(value.size.toLong()).use { memory ->
+        memory.write(0L, value, 0, value.size)
+        foreignBytes.len = value.size
+        foreignBytes.data = memory
+        try {
+            block(foreignBytes)
+        } finally {
+            memory.read(0L, value, 0, value.size)
+        }
+    }
+}
+
 
 fun RustBuffer.setValue(array: RustBufferByValue) {
     this.data = array.data

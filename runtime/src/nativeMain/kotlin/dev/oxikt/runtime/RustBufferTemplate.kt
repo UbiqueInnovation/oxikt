@@ -117,6 +117,13 @@ inline fun <R> withForeignBytes(value: ByteArray, block: (ForeignBytesByValue) -
     }
 }
 
+/**
+ * [withForeignBytes] for a `&mut [u8]` / `[ByMutRef] bytes` argument: Rust may write to the
+ * bytes it is lent. The array is pinned, so Rust writes to it in place.
+ */
+inline fun <R> withForeignBytesMut(value: ByteArray, block: (ForeignBytesByValue) -> R): R =
+    withForeignBytes(value, block)
+
 fun RustBuffer.setValue(array: RustBufferByValue) {
     this.data = array.data
     this.len = array.len

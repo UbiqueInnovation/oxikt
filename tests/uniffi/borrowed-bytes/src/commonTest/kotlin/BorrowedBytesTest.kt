@@ -112,6 +112,32 @@ class BorrowedBytesTest {
         sink.destroy()
     }
 
+    // `&mut [u8]` / `[ByMutRef] bytes` (uniffi 0.33): Rust's writes must land in the
+    // caller's array, which on JNA means copying them back out of native memory.
+
+    @Test
+    fun testFillBytes() {
+        val data = ByteArray(300) { -1 }
+        fillBytes(data)
+        data shouldBe ByteArray(300) { it.toByte() }
+    }
+
+    @Test
+    fun testFillEmptyBytes() {
+        val data = byteArrayOf()
+        fillBytes(data)
+        data shouldBe byteArrayOf()
+    }
+
+    @Test
+    fun testWritesSurviveAnError() {
+        val data = byteArrayOf(1, 2, 3)
+        shouldThrow<ByteException.Rejected> {
+            fillThenFail(data)
+        }
+        data shouldBe ByteArray(3) { 0xAA.toByte() }
+    }
+
     // The proc-macro path reaches `&[u8]` by a different route than UDL's `[ByRef]`, so it
     // gets the same coverage.
 
@@ -131,6 +157,32 @@ class BorrowedBytesTest {
         // The parameter is named `object`, a Kotlin hard keyword, so the generated
         // parameter is backticked. The name the borrow binds to must not be.
         procSumKeywordNamedBytes(byteArrayOf(10, 20)) shouldBe 30uL
+    }
+
+    @Test
+    fun testProcIncrementBytes() {
+        val data = byteArrayOf(0, 1, -1)
+        procIncrementBytes(data)
+        data shouldBe byteArrayOf(1, 2, 0)
+    }
+
+    @Test
+    fun testProcSharedAndMutableBorrow() {
+        val key = byteArrayOf(0x0F)
+        val data = byteArrayOf(0x00, 0x0F, 0xF0.toByte())
+        procXorBytes(key, data)
+        data shouldBe byteArrayOf(0x0F, 0x00, 0xFF.toByte())
+        // The shared borrow is not written back.
+        key shouldBe byteArrayOf(0x0F)
+    }
+
+    @Test
+    fun testProcMethodMutableBorrow() {
+        val sink = ProcByteSink(byteArrayOf(1, 2, 3))
+        val out = ByteArray(2)
+        sink.copyInto(out) shouldBe 2uL
+        out shouldBe byteArrayOf(1, 2)
+        sink.destroy()
     }
 
     @Test

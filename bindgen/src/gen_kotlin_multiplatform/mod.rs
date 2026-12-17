@@ -1023,7 +1023,8 @@ mod filters {
     }
 
     /// True for an argument that crosses the FFI as a borrowed `ForeignBytes` rather than
-    /// an owned `RustBuffer`: `&[u8]` in Rust, `[ByRef] bytes` in UDL (uniffi 0.32).
+    /// an owned `RustBuffer`: `&[u8]` in Rust, `[ByRef] bytes` in UDL (uniffi 0.32), and
+    /// since uniffi 0.33 also `&mut [u8]`, `[ByMutRef] bytes`.
     ///
     /// Such an argument cannot be lowered by an expression, because the buffer it points
     /// at has to stay alive and unmoved for the whole call. `macros.kt` therefore wraps
@@ -1034,6 +1035,17 @@ mod filters {
         _: &dyn askama::Values,
     ) -> Result<bool, askama::Error> {
         Ok(arg.is_borrowed_bytes())
+    }
+
+    /// True for a borrowed-bytes argument Rust may write to: `&mut [u8]` in Rust,
+    /// `[ByMutRef] bytes` in UDL (uniffi 0.33). It crosses the FFI the same way as `&[u8]`,
+    /// but `macros.kt` lends it with `withForeignBytesMut`, which keeps Rust's writes.
+    #[askama::filter_fn]
+    pub(super) fn is_borrowed_bytes_mut(
+        arg: &Argument,
+        _: &dyn askama::Values,
+    ) -> Result<bool, askama::Error> {
+        Ok(arg.is_borrowed_bytes_mut())
     }
 
     /// The name `macros.kt` binds a borrowed-bytes argument's `ForeignBytes` to for the

@@ -15,11 +15,19 @@ namespace borrowed_bytes {
     /// Exercises the `uniffiRustCallWithError` branch inside the borrow scope.
     [Throws=ByteError]
     u64 sum_non_empty_bytes([ByRef] bytes data);
+
+    /// A mutable borrow (uniffi 0.33): overwrites the bytes with 0, 1, 2, ...
+    void fill_bytes([ByMutRef] bytes data);
+
+    /// Writes to the bytes, then fails. The writes must reach the caller all the same.
+    [Throws=ByteError]
+    void fill_then_fail([ByMutRef] bytes data);
 };
 
 [Error]
 enum ByteError {
     "Empty",
+    "Rejected",
 };
 
 interface ByteSink {
