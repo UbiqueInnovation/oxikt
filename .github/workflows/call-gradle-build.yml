@@ -1,0 +1,81 @@
+name: "Gradle Build"
+on:
+  workflow_call:
+
+jobs:
+  build_and_test:
+    name: "Run gradle build"
+    runs-on: large-runner
+    env:
+      # Avoid keeping per-build object files around. The dependency caches below
+      # are retained between runs, while the runner's working directory remains
+      # disposable.
+      CARGO_INCREMENTAL: "0"
+      JAVA_TOOL_OPTIONS: "--enable-native-access=ALL-UNNAMED"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: ./.github/actions/setup-jdk
+
+      - name: Cache Kotlin/Native dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-konan-
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      # bindgen is installed via `cargo install` in release, takes a few minutes and every test module waits for it
+      # Plugin reuses the binary if the hash of bindgen sources and Cargo files didn't change, so caching it skips the build
+      # rust-toolchain.toml is in the key because the plugin's hash doesn't count the toolchain
+      - name: Cache bindgen
+        uses: actions/cache@v6
+        with:
+          path: build/uniffi/bindgen
+          key: ${{ runner.os }}-bindgen-${{ hashFiles('bindgen/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Set up MinGW
+        uses: ./.github/actions/setup-mingw
+
+      - name: Set up Zig
+        uses: ./.github/actions/setup-zig
+
+      - name: Set up ktlint
+        uses: ./.github/actions/setup-ktlint
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          targets: >-
+            aarch64-unknown-linux-gnu
+            aarch64-linux-android
+            armv7-linux-androideabi
+            x86_64-linux-android
+            x86_64-pc-windows-gnu
+
+      # Android 37 is published under the versioned package id on the repository used by this project
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          log-accepted-android-sdk-licenses: false
+          packages: >-
+            platform-tools
+            build-tools;36.0.0
+            platforms;android-37.0
+            ndk;28.1.13356709
+
+      # cargo test and build-logic check are in separate workflows, they run in parallel with this one
+      - name: Build and Test
+        run: ./gradlew build

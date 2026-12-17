@@ -1,0 +1,21 @@
+name: "Rust Tests"
+on:
+  workflow_call:
+
+jobs:
+  cargo_test:
+    name: "Run cargo test"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: ./.github/actions/setup-rust
+
+      # Here will be built only ubuntu-latest, so target/ stays small enough to cache
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run cargo test
+        run: cargo test
